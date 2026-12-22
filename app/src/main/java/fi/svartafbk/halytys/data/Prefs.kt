@@ -76,7 +76,7 @@ class Prefs(context: Context) {
     }
 
     fun addHistory(a: Alarm) {
-        val list = history().filter { it.id != a.id }.toMutableList()
+        val list = history().filter { it.raw != a.raw }.toMutableList()
         list.add(0, a)
         val arr = JSONArray()
         list.take(500).forEach { arr.put(alarmToJson(it)) }

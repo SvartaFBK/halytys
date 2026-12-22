@@ -37,9 +37,14 @@ object AlarmCenter {
         if (!isTest && !isAlarm) return
         val alarm = parseAlarm(body, System.currentTimeMillis(), fromTest = isTest) ?: return
         if (!isRelevant(alarm, s)) return
-        if (prefs.currentAlarm?.id == alarm.id) return // sama hälytys toiseen kertaan
+        // Täsmälleen sama viesti toiseen kertaan (esim. kahdesta numerosta) ohitetaan.
+        // Saman tehtävän päivitys (sama HÄKE-aika, esim. kiireellisyys nousee) hälyttää uudelleen.
+        val cur = prefs.currentAlarm
+        if (cur != null && normalize(cur.raw) == normalize(alarm.raw)) return
         newAlarm(ctx, alarm)
     }
+
+    private fun normalize(t: String) = t.replace(Regex("\\s+"), " ").trim()
 
     fun newAlarm(ctx: Context, alarm: Alarm) {
         val prefs = Prefs(ctx)

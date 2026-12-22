@@ -82,6 +82,7 @@ class AlarmService : Service() {
         startForeground(NOTIF_ID, notif)
 
         val pm = getSystemService(PowerManager::class.java)
+        wakeLock?.let { if (it.isHeld) it.release() }
         wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "halytys:alarm").apply { acquire(70_000) }
 
         // Avaa hälytysruutu suoraan, jos lupa "näytä muiden päällä" on annettu.
@@ -89,11 +90,27 @@ class AlarmService : Service() {
             try { startActivity(open) } catch (_: Exception) {}
         }
 
+        stopSound()
         val mode = Prefs(this).mode
         if (!silentLate && mode != SoundMode.SILENT) startSound(mode)
 
         handler.postDelayed({ stopSelf() }, 60_000)
         return START_NOT_STICKY
+    }
+
+    /** Lopettaa edellisen hälytyksen äänen, jos uusi tulee sen aikana. */
+    private fun stopSound() {
+        handler.removeCallbacksAndMessages(null)
+        try { player?.stop() } catch (_: Exception) {}
+        player?.release(); player = null
+        tone?.release(); tone = null
+        getSystemService(Vibrator::class.java)?.cancel()
+        if (savedVolume >= 0) {
+            try {
+                getSystemService(AudioManager::class.java).setStreamVolume(AudioManager.STREAM_ALARM, savedVolume, 0)
+            } catch (_: Exception) {}
+            savedVolume = -1
+        }
     }
 
     private fun startSound(mode: SoundMode) {
@@ -141,16 +158,7 @@ class AlarmService : Service() {
     }
 
     override fun onDestroy() {
-        handler.removeCallbacksAndMessages(null)
-        try { player?.stop() } catch (_: Exception) {}
-        player?.release(); player = null
-        tone?.release(); tone = null
-        getSystemService(Vibrator::class.java)?.cancel()
-        if (savedVolume >= 0) {
-            try {
-                getSystemService(AudioManager::class.java).setStreamVolume(AudioManager.STREAM_ALARM, savedVolume, 0)
-            } catch (_: Exception) {}
-        }
+        stopSound()
         wakeLock?.let { if (it.isHeld) it.release() }
         if (Build.VERSION.SDK_INT >= 24) stopForeground(STOP_FOREGROUND_REMOVE) else @Suppress("DEPRECATION") stopForeground(true)
         super.onDestroy()
