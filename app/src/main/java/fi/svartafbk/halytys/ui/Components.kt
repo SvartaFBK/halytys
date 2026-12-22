@@ -138,7 +138,8 @@ private fun MemberCell(m: Member, r: Resp?, modifier: Modifier) {
         )
         if (m.ku) {
             Box(
-                Modifier.align(Alignment.TopEnd).padding(3.dp).size(6.dp).background(C.Yellow, CircleShape)
+                Modifier.align(Alignment.TopEnd).padding(3.dp).size(7.dp)
+                    .background(if (r == Resp.LATE) Color.Black else C.Yellow, CircleShape)
             )
         }
     }
