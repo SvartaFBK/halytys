@@ -83,4 +83,11 @@ class ParserTest {
         assertTrue(list[1].ku && list[1].pi)
         assertTrue(list[2].noApp)
     }
+
+    @Test
+    fun taskCodeNames() {
+        assertEquals("Rakennuspalo; keskisuuri", codeName("402"))
+        assertEquals("Ihmisen pelastaminen; pintapelastus", codeName("484"))
+        assertEquals("", codeName("999"))
+    }
 }

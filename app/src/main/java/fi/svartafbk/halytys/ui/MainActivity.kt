@@ -227,6 +227,8 @@ private fun AlarmDetails(alarm: Alarm, settings: Settings, prefs: Prefs) {
                 color = if (locked) C.TextDim else Color.White,
             )
         }
+        val name = fi.svartafbk.halytys.data.codeName(alarm.code)
+        if (name.isNotEmpty()) Text(name, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
         if (alarm.codeField != alarm.code && alarm.codeField.isNotBlank()) Text(alarm.codeField, color = C.TextDim)
         Text(alarm.address, color = Color.White, fontSize = 18.sp)
         if (alarm.extraText.isNotBlank()) Text(alarm.extraText, color = Color.White, fontSize = 17.sp)

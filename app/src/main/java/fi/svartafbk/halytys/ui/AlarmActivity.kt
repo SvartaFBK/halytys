@@ -96,6 +96,8 @@ private fun AlarmScreen(onDone: () -> Unit) {
             )
         }
         Text("${alarm.code}  ${alarm.urgency}", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+        val name = fi.svartafbk.halytys.data.codeName(alarm.code)
+        if (name.isNotEmpty()) Text(name, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
         Text(alarm.address, color = Color.White, fontSize = 20.sp)
         Text(
             formatElapsed(elapsed.coerceAtMost(LOCK_MS)),
