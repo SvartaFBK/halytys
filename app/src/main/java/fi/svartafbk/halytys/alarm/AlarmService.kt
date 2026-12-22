@@ -33,6 +33,8 @@ class AlarmService : Service() {
     companion object {
         const val EXTRA_SILENT = "silent"
         const val CHANNEL = "halytys"
+        /** Hiljainen kanava: ei ponnahda ruudun päälle, kun hälytysruutu avautuu suoraan. */
+        const val CHANNEL_QUIET = "halytys_tausta"
         private const val NOTIF_ID = 112
 
         fun stop(ctx: Context) {
@@ -50,6 +52,14 @@ class AlarmService : Service() {
                     setBypassDnd(true)
                 }
                 nm.createNotificationChannel(ch)
+            }
+            if (nm.getNotificationChannel(CHANNEL_QUIET) == null) {
+                val q = NotificationChannel(CHANNEL_QUIET, "Hälytys käynnissä", NotificationManager.IMPORTANCE_LOW).apply {
+                    description = "Näkyy ilmoitusalueella, kun hälytysruutu on jo auki"
+                    setSound(null, null)
+                    enableVibration(false)
+                }
+                nm.createNotificationChannel(q)
             }
         }
     }
@@ -69,16 +79,19 @@ class AlarmService : Service() {
         val open = Intent(this, AlarmActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         val pi = PendingIntent.getActivity(this, 0, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        val notif = NotificationCompat.Builder(this, CHANNEL)
+        // Jos ruutu voidaan avata suoraan, ilmoitus on hiljainen eikä peitä hälytysruutua.
+        // Muuten käytetään koko näytön ilmoitusta, joka avaa ruudun.
+        val direct = SysSettings.canDrawOverlays(this)
+        val b = NotificationCompat.Builder(this, if (direct) CHANNEL_QUIET else CHANNEL)
             .setSmallIcon(R.drawable.ic_notif)
             .setContentTitle("HÄLYTYS")
             .setContentText("Avaa ja vastaa")
-            .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
-            .setFullScreenIntent(pi, true)
             .setContentIntent(pi)
             .setOngoing(true)
-            .build()
+        if (direct) b.setPriority(NotificationCompat.PRIORITY_LOW)
+        else b.setPriority(NotificationCompat.PRIORITY_MAX).setFullScreenIntent(pi, true)
+        val notif = b.build()
         startForeground(NOTIF_ID, notif)
 
         val pm = getSystemService(PowerManager::class.java)
@@ -86,7 +99,7 @@ class AlarmService : Service() {
         wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "halytys:alarm").apply { acquire(70_000) }
 
         // Avaa hälytysruutu suoraan, jos lupa "näytä muiden päällä" on annettu.
-        if (SysSettings.canDrawOverlays(this)) {
+        if (direct) {
             try { startActivity(open) } catch (_: Exception) {}
         }
 
