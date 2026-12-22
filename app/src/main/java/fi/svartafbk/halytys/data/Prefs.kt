@@ -28,6 +28,7 @@ class Prefs(context: Context) {
             p.edit().putString("mode", v.name).apply()
             listeners.toList().forEach { it(v) }
             fi.svartafbk.halytys.widget.ModeWidget.updateAll(app)
+            fi.svartafbk.halytys.widget.ModeWidgetSmall.updateAll(app)
         }
 
     fun volume(m: SoundMode): Int = p.getInt("vol_${m.name}", m.default).coerceIn(m.min, m.max)
