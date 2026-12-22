@@ -101,6 +101,7 @@ fun settingsToJson(s: Settings) = JSONObject().apply {
     put("thrStrength", s.thrStrength); put("thrRy", s.thrRy); put("thrSa", s.thrSa); put("thrPi", s.thrPi)
     put("pintaCodes", s.pintaCodes.json())
     put("holdSeconds", s.holdSeconds)
+    put("defaultMunicipality", s.defaultMunicipality)
 }
 
 fun settingsFromJson(o: JSONObject): Settings {
@@ -116,6 +117,7 @@ fun settingsFromJson(o: JSONObject): Settings {
         thrPi = o.optInt("thrPi", d.thrPi),
         pintaCodes = o.optJSONArray("pintaCodes")?.strings() ?: d.pintaCodes,
         holdSeconds = o.optInt("holdSeconds", d.holdSeconds),
+        defaultMunicipality = o.optString("defaultMunicipality", d.defaultMunicipality),
     )
 }
 

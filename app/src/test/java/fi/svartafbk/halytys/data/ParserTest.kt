@@ -90,4 +90,12 @@ class ParserTest {
         assertEquals("Ihmisen pelastaminen; pintapelastus", codeName("484"))
         assertEquals("", codeName("999"))
     }
+
+    @Test
+    fun truncatedIntersectionGetsMunicipality() {
+        val a = parseAlarm("422; B; 22:34:17_22.12.2026; Åminnen kartanon tie X Valssaamontie / Åminne gårds väg X Valssaamo...; RLU37, RLU701, RLU7793")!!
+        assertEquals("Åminnen kartanon tie & Valssaamontie, Raasepori", navigationAddress(a.address, "Raasepori"))
+        assertTrue(isRelevant(a, s))
+        assertEquals("Mustion Ruukinkatu, Raasepori", navigationAddress("Mustion Ruukinkatu / Svartå Bruksgata, Raasepori", "Lohja"))
+    }
 }

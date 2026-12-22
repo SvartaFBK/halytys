@@ -173,6 +173,7 @@ private fun SettingsTab(prefs: Prefs) {
     var pinta by remember { mutableStateOf(s0.pintaCodes.joinToString(", ")) }
     var thr by remember { mutableStateOf("${s0.thrStrength} ${s0.thrRy} ${s0.thrSa} ${s0.thrPi}") }
     var hold by remember { mutableStateOf(s0.holdSeconds.toString()) }
+    var muni by remember { mutableStateOf(s0.defaultMunicipality) }
     var status by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
     fun list(t: String) = t.split(',', ' ', ';').map { it.trim() }.filter { it.isNotEmpty() }
@@ -184,6 +185,7 @@ private fun SettingsTab(prefs: Prefs) {
     Field("PINTA-koodit (muut koodit: SAVUT)", pinta) { pinta = it }
     Field("Rajat: VAHVUUS JOHTO SAVUT PINTA", thr) { thr = it }
     Field("Hiljennyksen pitoaika (s)", hold) { hold = it }
+    Field("Oletuskunta navigointiin (jos osoitteesta puuttuu)", muni) { muni = it }
     Button(onClick = {
         val t = list(thr).mapNotNull { it.toIntOrNull() }
         val s = Settings(
@@ -192,6 +194,7 @@ private fun SettingsTab(prefs: Prefs) {
             thrStrength = t.getOrElse(0) { 4 }, thrRy = t.getOrElse(1) { 1 },
             thrSa = t.getOrElse(2) { 2 }, thrPi = t.getOrElse(3) { 2 },
             pintaCodes = list(pinta), holdSeconds = hold.toIntOrNull() ?: 5,
+            defaultMunicipality = muni.trim(),
         )
         prefs.settings = s
         scope.launch { status = try { Repo.saveSettings(s); "Tallennettu kaikille" } catch (e: Exception) { "Virhe: ${e.message}" } }

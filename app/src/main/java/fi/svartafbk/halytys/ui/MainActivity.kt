@@ -244,17 +244,18 @@ private fun AlarmDetails(alarm: Alarm, settings: Settings, prefs: Prefs) {
                 fontSize = if (g == UnitGroup.OWN || g == UnitGroup.IMPORTANT) 16.sp else 14.sp,
             )
         }
-        if (alarm.navAddress.isNotBlank()) {
+        val nav = fi.svartafbk.halytys.data.navigationAddress(alarm.address, settings.defaultMunicipality)
+        if (nav.isNotBlank()) {
             Button(
                 onClick = {
-                    val uri = Uri.parse("https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=" + Uri.encode(alarm.navAddress))
+                    val uri = Uri.parse("https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=" + Uri.encode(nav))
                     ctx.startActivity(Intent(Intent.ACTION_VIEW, uri).setPackage("com.google.android.apps.maps")
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).let { i ->
                             if (i.resolveActivity(ctx.packageManager) != null) i else Intent(Intent.ACTION_VIEW, uri)
                         })
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = C.Grey),
-            ) { Text("Navigoi: ${alarm.navAddress}") }
+            ) { Text("Navigoi: $nav") }
         }
     }
 
