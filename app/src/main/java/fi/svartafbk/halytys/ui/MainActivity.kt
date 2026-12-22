@@ -78,7 +78,11 @@ private fun App() {
 
     DisposableEffect(signedIn) {
         if (!signedIn) scope.launch { try { Repo.signIn(); signedIn = true } catch (_: Exception) {} }
-        val reg = if (signedIn) Repo.listenOwnDevice(ctx) { device = it; deviceLoaded = true } else null
+        var reported = false
+        val reg = if (signedIn) Repo.listenOwnDevice(ctx) {
+            device = it; deviceLoaded = true
+            if (it?.approved == true && !reported) { reported = true; Repo.reportVersion() }
+        } else null
         onDispose { reg?.remove() }
     }
 

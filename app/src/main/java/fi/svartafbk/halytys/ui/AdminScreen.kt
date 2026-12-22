@@ -84,7 +84,14 @@ private fun DevicesTab() {
         val b = Repo.listenMembers { members = it }
         onDispose { a.remove(); b.remove() }
     }
+    val newest = maxOf(devices.maxOfOrNull { it.versionCode } ?: 0, fi.svartafbk.halytys.BuildConfig.VERSION_CODE)
+    val old = devices.filter { it.approved && it.versionCode < newest }
     Text("Hyväksy uudet puhelimet ja liitä ne jäseneen.", color = C.TextDim)
+    Text(
+        if (old.isEmpty()) "Kaikilla uusin versio (0.1.$newest)."
+        else "Vanha versio: " + old.joinToString(", ") { it.memberId.ifEmpty { it.requestedName } },
+        color = if (old.isEmpty()) C.Green else C.Yellow, fontWeight = FontWeight.Bold,
+    )
     devices.forEach { d ->
         var pick by remember(d.uid) { mutableStateOf(d.memberId.ifEmpty { d.requestedName }) }
         var admin by remember(d.uid) { mutableStateOf(d.admin) }
@@ -96,7 +103,8 @@ private fun DevicesTab() {
             Text(
                 (if (d.approved) "✓ " else "Odottaa: ") + d.requestedName +
                     (if (d.memberId.isNotEmpty() && d.memberId != d.requestedName) " → ${d.memberId}" else "") +
-                    (if (d.admin) " (ylläpitäjä)" else ""),
+                    (if (d.admin) " (ylläpitäjä)" else "") +
+                    (if (d.approved) "  ·  " + d.versionName.ifEmpty { "versio ?" } else ""),
                 color = if (d.approved) Color.White else C.Yellow, fontWeight = FontWeight.Bold,
             )
             Row(verticalAlignment = Alignment.CenterVertically) {

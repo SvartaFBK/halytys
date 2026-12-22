@@ -17,6 +17,8 @@ data class DeviceInfo(
     val memberId: String,
     val approved: Boolean,
     val admin: Boolean,
+    val versionName: String = "",
+    val versionCode: Int = 0,
 )
 
 /**
@@ -46,6 +48,18 @@ object Repo {
                 "requestedAt" to FieldValue.serverTimestamp(),
             )
         ).await()
+    }
+
+    /** Kertoo palvelimelle, mikä sovellusversio tässä puhelimessa on, jotta päällikkö näkee päivitykset. */
+    fun reportVersion() {
+        val id = uid ?: return
+        db.collection("devices").document(id).update(
+            mapOf(
+                "versionName" to fi.svartafbk.halytys.BuildConfig.VERSION_NAME,
+                "versionCode" to fi.svartafbk.halytys.BuildConfig.VERSION_CODE,
+                "lastSeen" to FieldValue.serverTimestamp(),
+            )
+        )
     }
 
     fun listenOwnDevice(context: Context, onChange: (DeviceInfo?) -> Unit): ListenerRegistration? {
@@ -123,6 +137,7 @@ object Repo {
                 DeviceInfo(
                     d.id, d.getString("requestedName") ?: "", d.getString("memberId") ?: "",
                     d.getBoolean("approved") == true, d.getBoolean("admin") == true,
+                    d.getString("versionName") ?: "", (d.getLong("versionCode") ?: 0L).toInt(),
                 )
             }.sortedWith(compareBy({ it.approved }, { it.requestedName })))
         }
