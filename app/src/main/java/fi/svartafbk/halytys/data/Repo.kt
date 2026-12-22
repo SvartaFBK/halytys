@@ -89,14 +89,16 @@ object Repo {
         }
 
     /** Lähettää oman vastauksen. Ilman verkkoa Firestore jonottaa sen ja lähettää myöhemmin. */
-    fun sendResponse(alarmId: String, memberId: String, r: Resp) {
+    fun sendResponse(ctx: Context, alarmId: String, memberId: String, r: Resp) {
         if (memberId.isEmpty()) return
         val expire = Timestamp(Date(System.currentTimeMillis() + DAY))
         val alarmRef = db.collection("alarms").document(alarmId)
         alarmRef.set(mapOf("expireAt" to expire), SetOptions.merge())
+        val app = ctx.applicationContext
         alarmRef.collection("responses").document(memberId).set(
             mapOf("status" to r.key, "at" to FieldValue.serverTimestamp(), "expireAt" to expire)
-        )
+        ).addOnSuccessListener { DiagLog.log(app, "Vastaus ${r.key} perillä palvelimella") }
+            .addOnFailureListener { e -> DiagLog.log(app, "Vastaus ${r.key} EPÄONNISTUI: ${e.javaClass.simpleName}") }
     }
 
     /** Kuuntelee vastauksia. pendingOwn = oma vastaus ei ole vielä mennyt palvelimelle. */

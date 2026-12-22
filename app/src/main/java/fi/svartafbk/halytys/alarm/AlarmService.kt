@@ -21,6 +21,7 @@ import android.os.Vibrator
 import android.provider.Settings as SysSettings
 import androidx.core.app.NotificationCompat
 import fi.svartafbk.halytys.R
+import fi.svartafbk.halytys.data.DiagLog
 import fi.svartafbk.halytys.data.Prefs
 import fi.svartafbk.halytys.data.SoundMode
 import fi.svartafbk.halytys.ui.AlarmActivity
@@ -82,6 +83,8 @@ class AlarmService : Service() {
         // Jos ruutu voidaan avata suoraan, ilmoitus on hiljainen eikä peitä hälytysruutua.
         // Muuten käytetään koko näytön ilmoitusta, joka avaa ruudun.
         val direct = SysSettings.canDrawOverlays(this)
+        DiagLog.log(this, "Hälytyspalvelu käynnistyi" + (if (silentLate) " (yli 20 min, äänettä)" else "") +
+            ", ruutu " + if (direct) "avataan suoraan" else "ilmoituksen kautta")
         val b = NotificationCompat.Builder(this, if (direct) CHANNEL_QUIET else CHANNEL)
             .setSmallIcon(R.drawable.ic_notif)
             .setContentTitle("HÄLYTYS")
@@ -100,7 +103,7 @@ class AlarmService : Service() {
 
         // Avaa hälytysruutu suoraan, jos lupa "näytä muiden päällä" on annettu.
         if (direct) {
-            try { startActivity(open) } catch (_: Exception) {}
+            try { startActivity(open) } catch (e: Exception) { DiagLog.log(this, "Ruudun avaus EPÄONNISTUI: ${e.javaClass.simpleName}") }
         }
 
         stopSound()
@@ -130,6 +133,7 @@ class AlarmService : Service() {
         val am = getSystemService(AudioManager::class.java)
         val inCall = am.mode == AudioManager.MODE_IN_CALL || am.mode == AudioManager.MODE_IN_COMMUNICATION
         vibrate(repeating = inCall)
+        DiagLog.log(this, "Ääni: tila ${mode.title}, ${Prefs(this).volume(mode)} %" + if (inCall) ", puhelu käynnissä (merkkiääni)" else "")
         if (inCall) {
             // Puhelun aikana: toistuva lyhyt merkkiääni puhelun päälle.
             tone = ToneGenerator(AudioManager.STREAM_VOICE_CALL, 90)
@@ -158,7 +162,7 @@ class AlarmService : Service() {
             setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
             afd.close()
             isLooping = false
-            setOnCompletionListener { stopSelf() }
+            setOnCompletionListener { DiagLog.log(this@AlarmService, "Ääni soi loppuun"); stopSelf() }
             prepare()
             start()
         }

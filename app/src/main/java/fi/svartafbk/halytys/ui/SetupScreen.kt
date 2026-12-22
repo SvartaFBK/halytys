@@ -101,6 +101,13 @@ fun SetupScreen() {
             color = C.TextDim, fontSize = 14.sp,
         )
 
+        Text("Vianetsintä", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 12.dp))
+        Text(
+            "Jos hälytys ei toimi oikein, lähetä tiedot päällikölle. Mukana on vain tapahtumat ja puhelimen malli, ei hälytysten sisältöä.",
+            color = C.TextDim, fontSize = 14.sp,
+        )
+        Button(onClick = { fi.svartafbk.halytys.data.DiagLog.share(ctx) }) { Text("Lähetä vianetsintätiedot") }
+
         Text("Versio ${BuildConfig.VERSION_NAME}", color = C.TextDim, modifier = Modifier.padding(top = 12.dp))
         Button(onClick = { Updater.check(ctx, manual = true) }) { Text("Tarkista päivitykset") }
         Text("Jäsen: ${Prefs(ctx).memberId}", color = C.TextDim)

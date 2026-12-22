@@ -64,6 +64,7 @@ class AlarmActivity : ComponentActivity() {
             )
         }
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        fi.svartafbk.halytys.data.DiagLog.log(this, "Hälytysruutu avautui")
         setContent { HalytysTheme { AlarmScreen(onDone = ::openDetails) } }
     }
 
