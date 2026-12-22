@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "46627337001",
+    "project_id": "svartafbk-halytys",
+    "storage_bucket": "svartafbk-halytys.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:46627337001:android:1a116ca8343508e3cdfd38",
+        "android_client_info": {
+          "package_name": "fi.svartafbk.halytys"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCywDbcGFaTpZPZag2Yaaqaf4OOjHtcNY4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
