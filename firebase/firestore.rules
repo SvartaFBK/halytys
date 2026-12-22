@@ -1,0 +1,46 @@
+rules_version = '2';
+// Svartå FBK – hälytyssovellus.
+// Palvelimella on vain: laitteet, jäsenlista (kutsumanimet ja pätevyydet), asetukset
+// ja vastaukset hälytyksiin (tunnisteena HÄKE-aika). Hälytyksen sisältö ei tule tänne.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function devPath() { return /databases/$(database)/documents/devices/$(request.auth.uid); }
+    function approved() { return signedIn() && exists(devPath()) && get(devPath()).data.approved == true; }
+    function isAdmin() { return approved() && get(devPath()).data.admin == true; }
+    function myMember() { return get(devPath()).data.memberId; }
+
+    // Laite pyytää pääsyä omalla kutsumanimellään, päällikkö hyväksyy.
+    match /devices/{uid} {
+      allow get: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+      allow create: if signedIn() && request.auth.uid == uid
+        && request.resource.data.approved == false
+        && request.resource.data.admin == false
+        && request.resource.data.memberId == "";
+      allow update, delete: if isAdmin();
+    }
+
+    match /members/{id} {
+      allow read: if approved();
+      allow write: if isAdmin();
+    }
+
+    match /config/{id} {
+      allow read: if approved();
+      allow write: if isAdmin();
+    }
+
+    match /alarms/{alarmId} {
+      allow read, create, update: if approved();
+      allow delete: if isAdmin();
+
+      // Jokainen voi kirjoittaa vain oman vastauksensa.
+      match /responses/{memberId} {
+        allow read: if approved();
+        allow write: if approved() && myMember() == memberId;
+      }
+    }
+  }
+}

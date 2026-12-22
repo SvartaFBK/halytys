@@ -1,0 +1,126 @@
+package fi.svartafbk.halytys.alarm
+
+import android.app.AlarmManager
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.provider.Telephony
+import androidx.core.content.ContextCompat
+import fi.svartafbk.halytys.data.Alarm
+import fi.svartafbk.halytys.data.Prefs
+import fi.svartafbk.halytys.data.Repo
+import fi.svartafbk.halytys.data.Resp
+import fi.svartafbk.halytys.data.isRelevant
+import fi.svartafbk.halytys.data.parseAlarm
+import fi.svartafbk.halytys.data.sameNumber
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+
+const val LOCK_MS = 20L * 60 * 1000
+const val AUTO_NO_MS = 4L * 60 * 1000
+const val SHOW_MS = 24L * 60 * 60 * 1000
+
+/** Hälytyksen käsittely puhelimessa: vastaanotto, vastaukset, ohitus, 4 min sääntö. */
+object AlarmCenter {
+    private val _version = MutableStateFlow(0)
+    /** Kasvaa aina kun paikallinen hälytystila muuttuu, jotta näkymät päivittyvät. */
+    val version: StateFlow<Int> = _version
+
+    fun changed() { _version.value = _version.value + 1 }
+
+    fun onSms(ctx: Context, sender: String, body: String) {
+        val prefs = Prefs(ctx)
+        val s = prefs.settings
+        val isTest = s.testNumbers.any { sameNumber(it, sender) }
+        val isAlarm = s.alarmNumbers.any { sameNumber(it, sender) }
+        if (!isTest && !isAlarm) return
+        val alarm = parseAlarm(body, System.currentTimeMillis(), fromTest = isTest) ?: return
+        if (!isRelevant(alarm, s)) return
+        if (prefs.currentAlarm?.id == alarm.id) return // sama hälytys toiseen kertaan
+        newAlarm(ctx, alarm)
+    }
+
+    fun newAlarm(ctx: Context, alarm: Alarm) {
+        val prefs = Prefs(ctx)
+        prefs.currentAlarm = alarm
+        if (prefs.isAdmin) prefs.addHistory(alarm)
+        changed()
+
+        val now = System.currentTimeMillis()
+        val elapsed = now - alarm.startMillis
+        val late = elapsed >= LOCK_MS
+        if (!late) {
+            val at = if (elapsed < AUTO_NO_MS) alarm.startMillis + AUTO_NO_MS else now + 2 * 60 * 1000
+            scheduleAutoNo(ctx, at)
+        }
+        val i = Intent(ctx, AlarmService::class.java).putExtra(AlarmService.EXTRA_SILENT, late)
+        ContextCompat.startForegroundService(ctx, i)
+    }
+
+    fun current(ctx: Context): Alarm? {
+        val a = Prefs(ctx).currentAlarm ?: return null
+        return if (System.currentTimeMillis() - a.receivedAt > SHOW_MS) null else a
+    }
+
+    fun isLocked(a: Alarm) = System.currentTimeMillis() - a.startMillis >= LOCK_MS
+
+    fun respond(ctx: Context, r: Resp) {
+        val prefs = Prefs(ctx)
+        val a = prefs.currentAlarm ?: return
+        if (r != Resp.AUTO_NO && isLocked(a)) return
+        prefs.setMyResponse(a.id, r)
+        Repo.sendResponse(a.id, prefs.memberId, r)
+        cancelAutoNo(ctx)
+        AlarmService.stop(ctx)
+        changed()
+    }
+
+    /** Tietoinen ohitus: näkyy muille viivana, ja hälytyksen tiedot poistuvat tästä puhelimesta. */
+    fun dismiss(ctx: Context) {
+        val prefs = Prefs(ctx)
+        val a = prefs.currentAlarm ?: return
+        respond(ctx, Resp.DISMISSED)
+        prefs.markDismissed(a.id)
+        prefs.currentAlarm = null
+        changed()
+    }
+
+    private fun autoNoIntent(ctx: Context) = PendingIntent.getBroadcast(
+        ctx, 4, Intent(ctx, AutoNoReceiver::class.java),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
+
+    private fun scheduleAutoNo(ctx: Context, at: Long) {
+        val am = ctx.getSystemService(AlarmManager::class.java)
+        try {
+            am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, autoNoIntent(ctx))
+        } catch (e: SecurityException) {
+            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, autoNoIntent(ctx))
+        }
+    }
+
+    private fun cancelAutoNo(ctx: Context) {
+        ctx.getSystemService(AlarmManager::class.java).cancel(autoNoIntent(ctx))
+    }
+}
+
+class SmsReceiver : BroadcastReceiver() {
+    override fun onReceive(ctx: Context, intent: Intent) {
+        if (intent.action != Telephony.Sms.Intents.SMS_RECEIVED_ACTION) return
+        val msgs = Telephony.Sms.Intents.getMessagesFromIntent(intent) ?: return
+        val sender = msgs.firstOrNull()?.originatingAddress ?: return
+        val body = msgs.joinToString("") { it.messageBody ?: "" }
+        AlarmCenter.onSms(ctx, sender, body)
+    }
+}
+
+/** 4 minuutin sääntö: jos puhelimessa ei ole reagoitu, merkitään automaattisesti ei-tulevaksi (tähti). */
+class AutoNoReceiver : BroadcastReceiver() {
+    override fun onReceive(ctx: Context, intent: Intent) {
+        val prefs = Prefs(ctx)
+        val a = prefs.currentAlarm ?: return
+        if (prefs.myResponse(a.id) != null) return
+        AlarmCenter.respond(ctx, Resp.AUTO_NO)
+    }
+}

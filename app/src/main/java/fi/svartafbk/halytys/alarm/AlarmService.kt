@@ -1,0 +1,158 @@
+package fi.svartafbk.halytys.alarm
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.media.AudioAttributes
+import android.media.AudioManager
+import android.media.MediaPlayer
+import android.media.ToneGenerator
+import android.os.Build
+import android.os.Handler
+import android.os.IBinder
+import android.os.Looper
+import android.os.PowerManager
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.provider.Settings as SysSettings
+import androidx.core.app.NotificationCompat
+import fi.svartafbk.halytys.R
+import fi.svartafbk.halytys.data.Prefs
+import fi.svartafbk.halytys.data.SoundMode
+import fi.svartafbk.halytys.ui.AlarmActivity
+
+/**
+ * Soittaa hälytysäänen kerran (enintään 1 min), avaa hälytysruudun myös lukitulla näytöllä.
+ * Äänenvoimakkuus on puhelimen omasta voimakkuudesta riippumaton.
+ */
+class AlarmService : Service() {
+    companion object {
+        const val EXTRA_SILENT = "silent"
+        const val CHANNEL = "halytys"
+        private const val NOTIF_ID = 112
+
+        fun stop(ctx: Context) {
+            ctx.stopService(Intent(ctx, AlarmService::class.java))
+        }
+
+        fun ensureChannel(ctx: Context) {
+            val nm = ctx.getSystemService(NotificationManager::class.java)
+            if (nm.getNotificationChannel(CHANNEL) == null) {
+                val ch = NotificationChannel(CHANNEL, "Hälytykset", NotificationManager.IMPORTANCE_HIGH).apply {
+                    description = "Hälytysruutu ja hälytyksen tila"
+                    setSound(null, null) // ääni soitetaan sovelluksesta, ei ilmoituksesta
+                    enableVibration(false)
+                    lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+                    setBypassDnd(true)
+                }
+                nm.createNotificationChannel(ch)
+            }
+        }
+    }
+
+    private var player: MediaPlayer? = null
+    private var tone: ToneGenerator? = null
+    private var savedVolume = -1
+    private var wakeLock: PowerManager.WakeLock? = null
+    private val handler = Handler(Looper.getMainLooper())
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        ensureChannel(this)
+        val silentLate = intent?.getBooleanExtra(EXTRA_SILENT, false) == true
+
+        val open = Intent(this, AlarmActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        val pi = PendingIntent.getActivity(this, 0, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val notif = NotificationCompat.Builder(this, CHANNEL)
+            .setSmallIcon(R.drawable.ic_notif)
+            .setContentTitle("HÄLYTYS")
+            .setContentText("Avaa ja vastaa")
+            .setPriority(NotificationCompat.PRIORITY_MAX)
+            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setFullScreenIntent(pi, true)
+            .setContentIntent(pi)
+            .setOngoing(true)
+            .build()
+        startForeground(NOTIF_ID, notif)
+
+        val pm = getSystemService(PowerManager::class.java)
+        wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "halytys:alarm").apply { acquire(70_000) }
+
+        // Avaa hälytysruutu suoraan, jos lupa "näytä muiden päällä" on annettu.
+        if (SysSettings.canDrawOverlays(this)) {
+            try { startActivity(open) } catch (_: Exception) {}
+        }
+
+        val mode = Prefs(this).mode
+        if (!silentLate && mode != SoundMode.SILENT) startSound(mode)
+
+        handler.postDelayed({ stopSelf() }, 60_000)
+        return START_NOT_STICKY
+    }
+
+    private fun startSound(mode: SoundMode) {
+        val am = getSystemService(AudioManager::class.java)
+        val inCall = am.mode == AudioManager.MODE_IN_CALL || am.mode == AudioManager.MODE_IN_COMMUNICATION
+        vibrate(repeating = inCall)
+        if (inCall) {
+            // Puhelun aikana: toistuva lyhyt merkkiääni puhelun päälle.
+            tone = ToneGenerator(AudioManager.STREAM_VOICE_CALL, 90)
+            val beep = object : Runnable {
+                override fun run() {
+                    tone?.startTone(ToneGenerator.TONE_CDMA_EMERGENCY_RINGBACK, 800)
+                    handler.postDelayed(this, 3000)
+                }
+            }
+            handler.post(beep)
+            return
+        }
+        val max = am.getStreamMaxVolume(AudioManager.STREAM_ALARM)
+        savedVolume = am.getStreamVolume(AudioManager.STREAM_ALARM)
+        val vol = Prefs(this).volume(mode)
+        val target = (max * vol / 100.0).toInt().coerceIn(1, max)
+        try { am.setStreamVolume(AudioManager.STREAM_ALARM, target, 0) } catch (_: Exception) {}
+        player = MediaPlayer().apply {
+            setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_ALARM)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build()
+            )
+            val afd = resources.openRawResourceFd(R.raw.virve)
+            setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
+            afd.close()
+            isLooping = false
+            setOnCompletionListener { stopSelf() }
+            prepare()
+            start()
+        }
+    }
+
+    private fun vibrate(repeating: Boolean) {
+        val v = getSystemService(Vibrator::class.java) ?: return
+        val pattern = longArrayOf(0, 800, 400, 800, 400, 800)
+        v.vibrate(VibrationEffect.createWaveform(pattern, if (repeating) 1 else -1))
+    }
+
+    override fun onDestroy() {
+        handler.removeCallbacksAndMessages(null)
+        try { player?.stop() } catch (_: Exception) {}
+        player?.release(); player = null
+        tone?.release(); tone = null
+        getSystemService(Vibrator::class.java)?.cancel()
+        if (savedVolume >= 0) {
+            try {
+                getSystemService(AudioManager::class.java).setStreamVolume(AudioManager.STREAM_ALARM, savedVolume, 0)
+            } catch (_: Exception) {}
+        }
+        wakeLock?.let { if (it.isHeld) it.release() }
+        if (Build.VERSION.SDK_INT >= 24) stopForeground(STOP_FOREGROUND_REMOVE) else @Suppress("DEPRECATION") stopForeground(true)
+        super.onDestroy()
+    }
+}

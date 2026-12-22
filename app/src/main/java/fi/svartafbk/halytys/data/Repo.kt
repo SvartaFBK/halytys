@@ -1,0 +1,163 @@
+package fi.svartafbk.halytys.data
+
+import android.content.Context
+import com.google.firebase.Timestamp
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.FieldValue
+import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.ListenerRegistration
+import com.google.firebase.firestore.MetadataChanges
+import com.google.firebase.firestore.SetOptions
+import kotlinx.coroutines.tasks.await
+import java.util.Date
+
+data class DeviceInfo(
+    val uid: String,
+    val requestedName: String,
+    val memberId: String,
+    val approved: Boolean,
+    val admin: Boolean,
+)
+
+/**
+ * Palvelimelle (Firebase) menevät vain: vastaukset, hälytyksen tunniste (HÄKE-aika),
+ * jäsenlista ja asetukset. Hälytyksen sisältö ei koskaan lähde puhelimesta.
+ */
+object Repo {
+    private val db get() = FirebaseFirestore.getInstance()
+    private val auth get() = FirebaseAuth.getInstance()
+    private const val DAY = 24L * 60 * 60 * 1000
+
+    val uid: String? get() = auth.currentUser?.uid
+
+    suspend fun signIn(): String {
+        auth.currentUser?.let { return it.uid }
+        return auth.signInAnonymously().await().user!!.uid
+    }
+
+    suspend fun register(requestedName: String) {
+        val id = signIn()
+        db.collection("devices").document(id).set(
+            mapOf(
+                "requestedName" to requestedName.trim().uppercase(),
+                "memberId" to "",
+                "approved" to false,
+                "admin" to false,
+                "requestedAt" to FieldValue.serverTimestamp(),
+            )
+        ).await()
+    }
+
+    fun listenOwnDevice(context: Context, onChange: (DeviceInfo?) -> Unit): ListenerRegistration? {
+        val id = uid ?: return null
+        val prefs = Prefs(context)
+        return db.collection("devices").document(id).addSnapshotListener { snap, _ ->
+            if (snap == null) return@addSnapshotListener
+            if (!snap.exists()) { onChange(null); return@addSnapshotListener }
+            val d = DeviceInfo(
+                id, snap.getString("requestedName") ?: "", snap.getString("memberId") ?: "",
+                snap.getBoolean("approved") == true, snap.getBoolean("admin") == true,
+            )
+            prefs.approved = d.approved
+            prefs.isAdmin = d.admin
+            prefs.memberId = d.memberId
+            onChange(d)
+        }
+    }
+
+    fun listenSettings(context: Context, onChange: (Settings) -> Unit): ListenerRegistration {
+        val prefs = Prefs(context)
+        return db.collection("config").document("settings").addSnapshotListener { snap, _ ->
+            val data = snap?.data ?: return@addSnapshotListener
+            val s = settingsFromJson(org.json.JSONObject(data))
+            prefs.settings = s
+            onChange(s)
+        }
+    }
+
+    fun listenMembers(onChange: (List<Member>) -> Unit): ListenerRegistration =
+        db.collection("members").addSnapshotListener { snap, _ ->
+            if (snap == null) return@addSnapshotListener
+            onChange(sortMembers(snap.documents.map { d ->
+                Member(
+                    id = d.id, name = d.getString("name") ?: d.id,
+                    sa = d.getBoolean("sa") == true, pi = d.getBoolean("pi") == true,
+                    ry = d.getBoolean("ry") == true, ku = d.getBoolean("ku") == true,
+                    noApp = d.getBoolean("noApp") == true,
+                )
+            }))
+        }
+
+    /** Lähettää oman vastauksen. Ilman verkkoa Firestore jonottaa sen ja lähettää myöhemmin. */
+    fun sendResponse(alarmId: String, memberId: String, r: Resp) {
+        if (memberId.isEmpty()) return
+        val expire = Timestamp(Date(System.currentTimeMillis() + DAY))
+        val alarmRef = db.collection("alarms").document(alarmId)
+        alarmRef.set(mapOf("expireAt" to expire), SetOptions.merge())
+        alarmRef.collection("responses").document(memberId).set(
+            mapOf("status" to r.key, "at" to FieldValue.serverTimestamp(), "expireAt" to expire)
+        )
+    }
+
+    /** Kuuntelee vastauksia. pendingOwn = oma vastaus ei ole vielä mennyt palvelimelle. */
+    fun listenResponses(
+        alarmId: String, memberId: String,
+        onChange: (Map<String, Resp>, Boolean) -> Unit,
+    ): ListenerRegistration =
+        db.collection("alarms").document(alarmId).collection("responses")
+            .addSnapshotListener(MetadataChanges.INCLUDE) { snap, _ ->
+                if (snap == null) return@addSnapshotListener
+                val map = snap.documents.mapNotNull { d -> Resp.from(d.getString("status"))?.let { d.id to it } }.toMap()
+                val pending = snap.documents.any { it.id == memberId && it.metadata.hasPendingWrites() }
+                onChange(map, pending)
+            }
+
+    // ---------------- Ylläpito (vain päällikkö) ----------------
+
+    fun listenDevices(onChange: (List<DeviceInfo>) -> Unit): ListenerRegistration =
+        db.collection("devices").addSnapshotListener { snap, _ ->
+            if (snap == null) return@addSnapshotListener
+            onChange(snap.documents.map { d ->
+                DeviceInfo(
+                    d.id, d.getString("requestedName") ?: "", d.getString("memberId") ?: "",
+                    d.getBoolean("approved") == true, d.getBoolean("admin") == true,
+                )
+            }.sortedWith(compareBy({ it.approved }, { it.requestedName })))
+        }
+
+    suspend fun approveDevice(uid: String, memberId: String, admin: Boolean) {
+        db.collection("devices").document(uid)
+            .update(mapOf("approved" to true, "memberId" to memberId, "admin" to admin)).await()
+    }
+
+    suspend fun removeDevice(uid: String) {
+        db.collection("devices").document(uid).delete().await()
+    }
+
+    suspend fun saveMembers(members: List<Member>) {
+        val col = db.collection("members")
+        val existing = col.get().await().documents.map { it.id }.toSet()
+        val batch = db.batch()
+        val ids = members.map { it.id }.toSet()
+        existing.filter { it !in ids }.forEach { batch.delete(col.document(it)) }
+        members.forEach { m ->
+            batch.set(
+                col.document(m.id), mapOf(
+                    "name" to m.name, "sa" to m.sa, "pi" to m.pi, "ry" to m.ry,
+                    "ku" to m.ku, "noApp" to m.noApp,
+                )
+            )
+        }
+        batch.commit().await()
+    }
+
+    suspend fun saveSettings(s: Settings) {
+        val o = settingsToJson(s)
+        val map = mutableMapOf<String, Any>()
+        o.keys().forEach { k ->
+            val v = o.get(k)
+            map[k] = if (v is org.json.JSONArray) (0 until v.length()).map { v.getString(it) } else v
+        }
+        db.collection("config").document("settings").set(map).await()
+    }
+}
