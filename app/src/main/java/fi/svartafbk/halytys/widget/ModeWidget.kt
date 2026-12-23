@@ -39,6 +39,12 @@ class ModeWidget : AppWidgetProvider() {
                     id, PendingIntent.getBroadcast(ctx, 10 + i, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
                 )
             }
+            // Logo avaa sovelluksen.
+            val open = Intent(ctx, fi.svartafbk.halytys.ui.MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            v.setOnClickPendingIntent(
+                R.id.btn_logo,
+                PendingIntent.getActivity(ctx, 30, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE),
+            )
             return v
         }
     }
