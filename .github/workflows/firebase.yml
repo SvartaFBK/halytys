@@ -9,21 +9,33 @@ on:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    env:
+      HAS_SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT != '' }}
     steps:
+      - name: Palvelutilin avain
+        if: env.HAS_SA != 'true'
+        run: echo "FIREBASE_SERVICE_ACCOUNT-salaisuus puuttuu vielä, Firebase-päivitys ohitetaan."
       - uses: actions/checkout@v4
+        if: env.HAS_SA == 'true'
       - uses: actions/setup-node@v4
+        if: env.HAS_SA == 'true'
         with:
           node-version: 20
       - name: Tunnistautuminen
+        if: env.HAS_SA == 'true'
         uses: google-github-actions/auth@v2
         with:
           credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
       - uses: google-github-actions/setup-gcloud@v2
+        if: env.HAS_SA == 'true'
       - name: Riippuvuudet
+        if: env.HAS_SA == 'true'
         run: npm install --prefix functions --omit=dev
       - name: Säännöt ja palvelintoiminnot
+        if: env.HAS_SA == 'true'
         run: npx --yes firebase-tools@13 deploy --only firestore:rules,functions --project svartafbk-halytys --non-interactive --force
       - name: 24 tunnin automaattinen poisto (TTL)
+        if: env.HAS_SA == 'true'
         run: |
           for g in responses alarms; do
             gcloud firestore fields ttls update expireAt --collection-group=$g --enable-ttl --project=svartafbk-halytys --async --quiet || true
