@@ -72,8 +72,11 @@ object AlarmCenter {
     }
 
     fun current(ctx: Context): Alarm? {
-        val a = Prefs(ctx).currentAlarm ?: return null
-        return if (System.currentTimeMillis() - a.receivedAt > SHOW_MS) null else a
+        val prefs = Prefs(ctx)
+        val a = prefs.currentAlarm ?: return null
+        // 24 h jälkeen hälytyksen tiedot poistetaan puhelimesta kokonaan (tietosuojaliitteen mukaisesti).
+        if (System.currentTimeMillis() - a.receivedAt > SHOW_MS) { prefs.currentAlarm = null; return null }
+        return a
     }
 
     fun isLocked(a: Alarm) = System.currentTimeMillis() - a.startMillis >= LOCK_MS
