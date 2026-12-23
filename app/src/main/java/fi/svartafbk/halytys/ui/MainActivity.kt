@@ -15,6 +15,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -146,24 +149,43 @@ private fun TopBar(prefs: Prefs, screen: Screen, isAdmin: Boolean, go: (Screen) 
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text(
-            "Svartå FBK", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp,
-            modifier = Modifier.weight(1f).clickable { go(Screen.HOME) },
-        )
+        // Logo vie aina etusivulle.
+        Box(Modifier.weight(1f)) {
+            androidx.compose.foundation.Image(
+                painter = androidx.compose.ui.res.painterResource(fi.svartafbk.halytys.R.drawable.logo),
+                contentDescription = "Svartå FBK – etusivu",
+                modifier = Modifier.size(46.dp).clickable { go(Screen.HOME) },
+            )
+        }
         val chipColor = when (mode) {
             fi.svartafbk.halytys.data.SoundMode.NORMAL -> C.Green
             fi.svartafbk.halytys.data.SoundMode.NIGHT -> C.Yellow
             fi.svartafbk.halytys.data.SoundMode.SILENT -> C.Red
         }
         Box(
-            Modifier.background(chipColor, RoundedCornerShape(14.dp)).clickable { go(Screen.SOUND) }
+            Modifier
+                .then(if (screen == Screen.SOUND) Modifier.border(3.dp, Color.White, RoundedCornerShape(16.dp)).padding(3.dp) else Modifier)
+                .background(chipColor, RoundedCornerShape(14.dp)).clickable { go(Screen.SOUND) }
                 .padding(horizontal = 12.dp, vertical = 5.dp)
         ) {
             Text(mode.title.uppercase(), color = if (mode == fi.svartafbk.halytys.data.SoundMode.NIGHT) Color.Black else Color.White,
                 fontWeight = FontWeight.Bold, fontSize = 13.sp)
         }
-        TextButton(onClick = { go(Screen.SETUP) }) { Text("⚙", fontSize = 20.sp, color = Color.White) }
-        if (isAdmin) TextButton(onClick = { go(Screen.ADMIN) }) { Text("Ylläpito", color = Color.White) }
+        NavItem(screen == Screen.SETUP, { go(Screen.SETUP) }) { Text("⚙", fontSize = 20.sp, color = Color.White) }
+        if (isAdmin) NavItem(screen == Screen.ADMIN, { go(Screen.ADMIN) }) { Text("Ylläpito", color = Color.White) }
+    }
+}
+
+/** Yläpalkin painike: valittu näkymä näkyy vaaleana taustana ja punaisena alaviivana. */
+@Composable
+private fun NavItem(selected: Boolean, onClick: () -> Unit, content: @Composable () -> Unit) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(
+            Modifier.background(if (selected) C.Grey else Color.Transparent, RoundedCornerShape(10.dp))
+                .clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 8.dp),
+            contentAlignment = Alignment.Center,
+        ) { content() }
+        Box(Modifier.padding(top = 3.dp).height(3.dp).width(28.dp).background(if (selected) C.Red else Color.Transparent, RoundedCornerShape(2.dp)))
     }
 }
 
@@ -255,8 +277,8 @@ private fun AlarmDetails(alarm: Alarm, settings: Settings, prefs: Prefs) {
                 color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f),
             )
             Text(
-                formatElapsed(elapsed.coerceAtMost(LOCK_MS)), fontSize = 26.sp, fontWeight = FontWeight.Bold,
-                color = if (locked) C.TextDim else Color.White,
+                formatElapsed(elapsed.coerceAtMost(LOCK_MS)), fontSize = 38.sp, fontWeight = FontWeight.Black,
+                color = if (locked) C.TextDim else C.Yellow,
             )
         }
         val name = fi.svartafbk.halytys.data.codeName(alarm.code)

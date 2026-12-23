@@ -102,7 +102,7 @@ private fun AlarmScreen(onDone: () -> Unit) {
         Text(alarm.address, color = Color.White, fontSize = 20.sp)
         Text(
             formatElapsed(elapsed.coerceAtMost(LOCK_MS)),
-            color = if (locked) C.TextDim else Color.White, fontSize = 44.sp, fontWeight = FontWeight.Bold,
+            color = if (locked) C.TextDim else Color.White, fontSize = 64.sp, fontWeight = FontWeight.Black,
             modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
         )
         Spacer(Modifier.weight(1f))
