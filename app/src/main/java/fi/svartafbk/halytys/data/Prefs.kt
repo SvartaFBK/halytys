@@ -85,6 +85,11 @@ class Prefs(context: Context) {
 
     fun clearHistory() = p.edit().remove("history").apply()
 
+    /** Viimeisin tiedossa oleva julkaisu (koodi|nimi|osoite), jotta päivitysbanneri pysyy näkyvissä. */
+    var knownRelease: String
+        get() = p.getString("knownRelease", "") ?: ""
+        set(v) = p.edit().putString("knownRelease", v).apply()
+
     var lastUpdateCheck: Long
         get() = p.getLong("lastUpdateCheck", 0)
         set(v) = p.edit().putLong("lastUpdateCheck", v).apply()
