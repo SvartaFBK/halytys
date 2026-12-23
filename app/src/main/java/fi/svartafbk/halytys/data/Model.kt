@@ -55,6 +55,8 @@ data class Settings(
     val holdSeconds: Int = 5,
     /** Lisätään navigointiin, jos viestin osoitteesta puuttuu kunta (esim. katkennut osoite). */
     val defaultMunicipality: String = "Raasepori",
+    /** Päällikön testihälytyksen viesti. {AIKA} korvataan lähetyshetkellä. */
+    val testMessage: String = "461; C; {AIKA}; Eteläinen Salontie; TESTIHÄLYTYS; RLU771",
 )
 
 enum class UnitGroup(val title: String) {

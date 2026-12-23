@@ -128,7 +128,19 @@ object Repo {
                 onChange(map, pending)
             }
 
+    /** Liittää puhelimen palokunnan testihälytyksiin. */
+    fun subscribeTestAlarms() {
+        com.google.firebase.messaging.FirebaseMessaging.getInstance().subscribeToTopic("halytys")
+    }
+
     // ---------------- Ylläpito (vain päällikkö) ----------------
+
+    /** Testihälytys kaikille: palvelintoiminto välittää sen jokaiseen hyväksyttyyn puhelimeen. */
+    suspend fun sendTestAlarm(text: String, by: String) {
+        db.collection("testAlarms").add(
+            mapOf("text" to text, "by" to by, "created" to FieldValue.serverTimestamp())
+        ).await()
+    }
 
     fun listenDevices(onChange: (List<DeviceInfo>) -> Unit): ListenerRegistration =
         db.collection("devices").addSnapshotListener { snap, _ ->

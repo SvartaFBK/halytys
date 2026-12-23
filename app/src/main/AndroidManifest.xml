@@ -60,6 +60,12 @@
 
         <receiver android:name=".alarm.AutoNoReceiver" android:exported="false" />
 
+        <service android:name=".alarm.PushService" android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
+
         <receiver android:name=".widget.ModeWidget" android:exported="true" android:label="Hälytysääni (iso)">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />

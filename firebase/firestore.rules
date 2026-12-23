@@ -35,6 +35,11 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    // Päällikön testihälytys: palvelintoiminto lähettää sen kaikille ja poistaa heti.
+    match /testAlarms/{id} {
+      allow create: if isAdmin();
+    }
+
     match /alarms/{alarmId} {
       allow read, create, update: if approved();
       allow delete: if isAdmin();

@@ -52,6 +52,20 @@ object AlarmCenter {
         newAlarm(ctx, alarm)
     }
 
+    /** Päällikön testihälytys palvelimen kautta. {AIKA} = lähetyshetki HÄKE-muodossa. */
+    fun onTestBroadcast(ctx: Context, template: String, sentAt: Long) {
+        val prefs = Prefs(ctx)
+        if (!prefs.approved) return
+        val tpl = template.ifBlank { prefs.settings.testMessage }
+        val hake = java.time.Instant.ofEpochMilli(sentAt).atZone(java.time.ZoneId.of("Europe/Helsinki"))
+            .format(java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss_dd.MM.yyyy"))
+        val alarm = parseAlarm(tpl.replace("{AIKA}", hake), System.currentTimeMillis(), fromTest = true)
+        if (alarm == null) { DiagLog.log(ctx, "Testihälytys: viestipohja ei kelpaa"); return }
+        if (prefs.currentAlarm?.raw == alarm.raw) return
+        DiagLog.log(ctx, "Testihälytys päälliköltä vastaanotettu, viive ${(System.currentTimeMillis() - sentAt) / 1000} s")
+        newAlarm(ctx, alarm)
+    }
+
     private fun normalize(t: String) = t.replace(Regex("\\s+"), " ").trim()
 
     fun newAlarm(ctx: Context, alarm: Alarm) {

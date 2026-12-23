@@ -108,7 +108,7 @@ private fun App() {
         var reported = false
         val reg = if (signedIn) Repo.listenOwnDevice(ctx) {
             device = it; deviceLoaded = true
-            if (it?.approved == true && !reported) { reported = true; Repo.reportVersion() }
+            if (it?.approved == true && !reported) { reported = true; Repo.reportVersion(); Repo.subscribeTestAlarms() }
         } else null
         onDispose { reg?.remove() }
     }

@@ -182,6 +182,8 @@ private fun SettingsTab(prefs: Prefs) {
     var thr by remember { mutableStateOf("${s0.thrStrength} ${s0.thrRy} ${s0.thrSa} ${s0.thrPi}") }
     var hold by remember { mutableStateOf(s0.holdSeconds.toString()) }
     var muni by remember { mutableStateOf(s0.defaultMunicipality) }
+    var testMsg by remember { mutableStateOf(s0.testMessage) }
+    var confirmTest by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
     fun list(t: String) = t.split(',', ' ', ';').map { it.trim() }.filter { it.isNotEmpty() }
@@ -194,6 +196,7 @@ private fun SettingsTab(prefs: Prefs) {
     Field("Rajat: VAHVUUS JOHTO SAVUT PINTA", thr) { thr = it }
     Field("Hiljennyksen pitoaika (s)", hold) { hold = it }
     Field("Oletuskunta navigointiin (jos osoitteesta puuttuu)", muni) { muni = it }
+    Field("Testihälytyksen viesti ({AIKA} = lähetyshetki)", testMsg) { testMsg = it }
     Button(onClick = {
         val t = list(thr).mapNotNull { it.toIntOrNull() }
         val s = Settings(
@@ -203,11 +206,30 @@ private fun SettingsTab(prefs: Prefs) {
             thrSa = t.getOrElse(2) { 2 }, thrPi = t.getOrElse(3) { 2 },
             pintaCodes = list(pinta), holdSeconds = hold.toIntOrNull() ?: 5,
             defaultMunicipality = muni.trim(),
+            testMessage = testMsg.trim(),
         )
         prefs.settings = s
         scope.launch { status = try { Repo.saveSettings(s); "Tallennettu kaikille" } catch (e: Exception) { "Virhe: ${e.message}" } }
     }) { Text("Tallenna asetukset") }
     if (status.isNotEmpty()) Text(status, color = C.Green)
+
+    Text("Testihälytys kaikille hyväksytyille puhelimille (ei tekstiviestiä):", color = C.TextDim, modifier = Modifier.padding(top = 16.dp))
+    if (!confirmTest) {
+        Button(onClick = { confirmTest = true }, colors = ButtonDefaults.buttonColors(containerColor = C.Red)) {
+            Text("Lähetä testihälytys kaikille")
+        }
+    } else {
+        Text("Hälytys soi kaikkien puhelimissa. Lähetetäänkö?", color = Color.White, fontWeight = FontWeight.Bold)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = {
+                confirmTest = false
+                scope.launch {
+                    status = try { Repo.sendTestAlarm(testMsg.trim(), prefs.memberId); "Testihälytys lähetetty" } catch (e: Exception) { "Virhe: ${e.message}" }
+                }
+            }, colors = ButtonDefaults.buttonColors(containerColor = C.Red)) { Text("Kyllä, lähetä") }
+            Button(onClick = { confirmTest = false }, colors = ButtonDefaults.buttonColors(containerColor = C.Grey)) { Text("Peruuta") }
+        }
+    }
 
     Text("Kokeilu omassa puhelimessa (ei lähetä tekstiviestiä):", color = C.TextDim, modifier = Modifier.padding(top = 16.dp))
     Button(onClick = {

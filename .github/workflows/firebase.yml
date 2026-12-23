@@ -1,0 +1,30 @@
+name: Firebase (säännöt, palvelintoiminnot, 24 h poisto)
+
+on:
+  push:
+    branches: [main]
+    paths: ["firebase/**", "functions/**", "firebase.json", ".github/workflows/firebase.yml"]
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Tunnistautuminen
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+      - uses: google-github-actions/setup-gcloud@v2
+      - name: Riippuvuudet
+        run: npm install --prefix functions --omit=dev
+      - name: Säännöt ja palvelintoiminnot
+        run: npx --yes firebase-tools@13 deploy --only firestore:rules,functions --project svartafbk-halytys --non-interactive --force
+      - name: 24 tunnin automaattinen poisto (TTL)
+        run: |
+          for g in responses alarms; do
+            gcloud firestore fields ttls update expireAt --collection-group=$g --enable-ttl --project=svartafbk-halytys --async --quiet || true
+          done
