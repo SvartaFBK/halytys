@@ -20,7 +20,7 @@ jobs:
       - uses: actions/setup-node@v4
         if: env.HAS_SA == 'true'
         with:
-          node-version: 20
+          node-version: 22
       - name: Tunnistautuminen
         if: env.HAS_SA == 'true'
         uses: google-github-actions/auth@v2
@@ -33,7 +33,7 @@ jobs:
         run: npm install --prefix functions --omit=dev
       - name: Säännöt ja palvelintoiminnot
         if: env.HAS_SA == 'true'
-        run: npx --yes firebase-tools@13 deploy --only firestore:rules,functions --project svartafbk-halytys --non-interactive --force
+        run: npx --yes firebase-tools@latest deploy --only firestore:rules,functions --project svartafbk-halytys --non-interactive --force
       - name: 24 tunnin automaattinen poisto (TTL)
         if: env.HAS_SA == 'true'
         run: |
