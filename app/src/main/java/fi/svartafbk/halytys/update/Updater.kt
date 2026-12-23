@@ -60,7 +60,9 @@ object Updater {
                     .firstOrNull { it.getString("name").endsWith(".apk") }?.getString("browser_download_url")
                 Prefs(app).lastUpdateCheck = System.currentTimeMillis()
                 if (apk != null && code > BuildConfig.VERSION_CODE) {
-                    available.value = Release(code, o.optString("name", tag), apk)
+                    val r = Release(code, o.optString("name", tag), apk)
+                    available.value = r
+                    Prefs(app).knownRelease = "${r.versionCode}|${r.name}|${r.apkUrl}"
                 } else if (manual) toast(app, "Sovellus on ajan tasalla (${BuildConfig.VERSION_NAME})")
             } catch (e: Exception) {
                 if (manual) toast(app, "Päivitystä ei voitu tarkistaa")
@@ -113,8 +115,15 @@ object Updater {
     @Composable
     fun Banner() {
         val ctx = LocalContext.current
+        // Banneri pysyy näkyvissä, kunnes päivitys on asennettu: muistettu julkaisu näytetään heti,
+        // ja GitHubista tarkistetaan joka kerta, kun sovellus avataan.
         LaunchedEffect(Unit) {
-            if (System.currentTimeMillis() - Prefs(ctx).lastUpdateCheck > 6 * 3600_000L) check(ctx)
+            if (available.value == null) {
+                val parts = Prefs(ctx).knownRelease.split('|', limit = 3)
+                val code = parts.getOrNull(0)?.toIntOrNull() ?: 0
+                if (parts.size == 3 && code > BuildConfig.VERSION_CODE) available.value = Release(code, parts[1], parts[2])
+            }
+            check(ctx)
         }
         val r by available.collectAsState()
         val st by status.collectAsState()

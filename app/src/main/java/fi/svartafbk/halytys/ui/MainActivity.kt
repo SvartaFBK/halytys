@@ -15,6 +15,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -59,6 +62,33 @@ import kotlinx.coroutines.launch
 
 enum class Screen { HOME, SOUND, SETUP, ADMIN }
 
+/** Punainen varoitus etusivulla, jos jokin lupa on poissa (esim. päivitys tai puhelin on poistanut sen). */
+@Composable
+private fun SetupWarning(onFix: () -> Unit) {
+    val ctx = LocalContext.current
+    var tick by remember { mutableStateOf(0) }
+    val owner = androidx.compose.ui.platform.LocalLifecycleOwner.current
+    DisposableEffect(owner) {
+        val obs = androidx.lifecycle.LifecycleEventObserver { _, e -> if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) tick++ }
+        owner.lifecycle.addObserver(obs)
+        onDispose { owner.lifecycle.removeObserver(obs) }
+    }
+    tick
+    val missing = missingSetup(ctx)
+    if (missing.isEmpty()) return
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)
+            .background(C.Red, RoundedCornerShape(10.dp)).clickable { onFix() }.padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            "Hälytys ei välttämättä toimi: tarkista asetukset (${missing.joinToString(", ")})",
+            color = Color.White, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f),
+        )
+        Text("›", color = Color.White, fontSize = 26.sp)
+    }
+}
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -78,7 +108,11 @@ private fun App() {
 
     DisposableEffect(signedIn) {
         if (!signedIn) scope.launch { try { Repo.signIn(); signedIn = true } catch (_: Exception) {} }
-        val reg = if (signedIn) Repo.listenOwnDevice(ctx) { device = it; deviceLoaded = true } else null
+        var reported = false
+        val reg = if (signedIn) Repo.listenOwnDevice(ctx) {
+            device = it; deviceLoaded = true
+            if (it?.approved == true && !reported) { reported = true; Repo.reportVersion(); Repo.subscribeTestAlarms() }
+        } else null
         onDispose { reg?.remove() }
     }
 
@@ -91,6 +125,7 @@ private fun App() {
                 BackHandler(screen != Screen.HOME) { screen = Screen.HOME }
                 TopBar(prefs, screen, isAdmin = device?.admin ?: prefs.isAdmin) { screen = it }
                 Updater.Banner()
+                if (screen != Screen.SETUP) SetupWarning { screen = Screen.SETUP }
                 when (screen) {
                     Screen.HOME -> HomeScreen(prefs)
                     Screen.SOUND -> SoundScreen(prefs)
@@ -114,24 +149,43 @@ private fun TopBar(prefs: Prefs, screen: Screen, isAdmin: Boolean, go: (Screen) 
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text(
-            "Svartå FBK", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp,
-            modifier = Modifier.weight(1f).clickable { go(Screen.HOME) },
-        )
+        // Logo vie aina etusivulle.
+        Box(Modifier.weight(1f)) {
+            androidx.compose.foundation.Image(
+                painter = androidx.compose.ui.res.painterResource(fi.svartafbk.halytys.R.drawable.logo),
+                contentDescription = "Svartå FBK – etusivu",
+                modifier = Modifier.size(46.dp).clickable { go(Screen.HOME) },
+            )
+        }
         val chipColor = when (mode) {
             fi.svartafbk.halytys.data.SoundMode.NORMAL -> C.Green
             fi.svartafbk.halytys.data.SoundMode.NIGHT -> C.Yellow
             fi.svartafbk.halytys.data.SoundMode.SILENT -> C.Red
         }
         Box(
-            Modifier.background(chipColor, RoundedCornerShape(14.dp)).clickable { go(Screen.SOUND) }
+            Modifier
+                .then(if (screen == Screen.SOUND) Modifier.border(3.dp, Color.White, RoundedCornerShape(16.dp)).padding(3.dp) else Modifier)
+                .background(chipColor, RoundedCornerShape(14.dp)).clickable { go(Screen.SOUND) }
                 .padding(horizontal = 12.dp, vertical = 5.dp)
         ) {
             Text(mode.title.uppercase(), color = if (mode == fi.svartafbk.halytys.data.SoundMode.NIGHT) Color.Black else Color.White,
                 fontWeight = FontWeight.Bold, fontSize = 13.sp)
         }
-        TextButton(onClick = { go(Screen.SETUP) }) { Text("⚙", fontSize = 20.sp, color = Color.White) }
-        if (isAdmin) TextButton(onClick = { go(Screen.ADMIN) }) { Text("Ylläpito", color = Color.White) }
+        NavItem(screen == Screen.SETUP, { go(Screen.SETUP) }) { Text("⚙", fontSize = 20.sp, color = Color.White) }
+        if (isAdmin) NavItem(screen == Screen.ADMIN, { go(Screen.ADMIN) }) { Text("Ylläpito", color = Color.White) }
+    }
+}
+
+/** Yläpalkin painike: valittu näkymä näkyy vaaleana taustana ja punaisena alaviivana. */
+@Composable
+private fun NavItem(selected: Boolean, onClick: () -> Unit, content: @Composable () -> Unit) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(
+            Modifier.background(if (selected) C.Grey else Color.Transparent, RoundedCornerShape(10.dp))
+                .clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 8.dp),
+            contentAlignment = Alignment.Center,
+        ) { content() }
+        Box(Modifier.padding(top = 3.dp).height(3.dp).width(28.dp).background(if (selected) C.Red else Color.Transparent, RoundedCornerShape(2.dp)))
     }
 }
 
@@ -223,10 +277,12 @@ private fun AlarmDetails(alarm: Alarm, settings: Settings, prefs: Prefs) {
                 color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f),
             )
             Text(
-                formatElapsed(elapsed.coerceAtMost(LOCK_MS)), fontSize = 26.sp, fontWeight = FontWeight.Bold,
-                color = if (locked) C.TextDim else Color.White,
+                formatElapsed(elapsed.coerceAtMost(LOCK_MS)), fontSize = 38.sp, fontWeight = FontWeight.Black,
+                color = if (locked) C.TextDim else C.Yellow,
             )
         }
+        val name = fi.svartafbk.halytys.data.codeName(alarm.code)
+        if (name.isNotEmpty()) Text(name, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
         if (alarm.codeField != alarm.code && alarm.codeField.isNotBlank()) Text(alarm.codeField, color = C.TextDim)
         Text(alarm.address, color = Color.White, fontSize = 18.sp)
         if (alarm.extraText.isNotBlank()) Text(alarm.extraText, color = Color.White, fontSize = 17.sp)
@@ -242,17 +298,18 @@ private fun AlarmDetails(alarm: Alarm, settings: Settings, prefs: Prefs) {
                 fontSize = if (g == UnitGroup.OWN || g == UnitGroup.IMPORTANT) 16.sp else 14.sp,
             )
         }
-        if (alarm.navAddress.isNotBlank()) {
+        val nav = fi.svartafbk.halytys.data.navigationAddress(alarm.address, settings.defaultMunicipality)
+        if (nav.isNotBlank()) {
             Button(
                 onClick = {
-                    val uri = Uri.parse("https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=" + Uri.encode(alarm.navAddress))
+                    val uri = Uri.parse("https://www.google.com/maps/dir/?api=1&travelmode=driving&destination=" + Uri.encode(nav))
                     ctx.startActivity(Intent(Intent.ACTION_VIEW, uri).setPackage("com.google.android.apps.maps")
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).let { i ->
                             if (i.resolveActivity(ctx.packageManager) != null) i else Intent(Intent.ACTION_VIEW, uri)
                         })
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = C.Grey),
-            ) { Text("Navigoi: ${alarm.navAddress}") }
+            ) { Text("Navigoi: $nav") }
         }
     }
 

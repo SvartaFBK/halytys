@@ -17,6 +17,8 @@ data class DeviceInfo(
     val memberId: String,
     val approved: Boolean,
     val admin: Boolean,
+    val versionName: String = "",
+    val versionCode: Int = 0,
 )
 
 /**
@@ -46,6 +48,18 @@ object Repo {
                 "requestedAt" to FieldValue.serverTimestamp(),
             )
         ).await()
+    }
+
+    /** Kertoo palvelimelle, mikä sovellusversio tässä puhelimessa on, jotta päällikkö näkee päivitykset. */
+    fun reportVersion() {
+        val id = uid ?: return
+        db.collection("devices").document(id).update(
+            mapOf(
+                "versionName" to fi.svartafbk.halytys.BuildConfig.VERSION_NAME,
+                "versionCode" to fi.svartafbk.halytys.BuildConfig.VERSION_CODE,
+                "lastSeen" to FieldValue.serverTimestamp(),
+            )
+        )
     }
 
     fun listenOwnDevice(context: Context, onChange: (DeviceInfo?) -> Unit): ListenerRegistration? {
@@ -89,14 +103,16 @@ object Repo {
         }
 
     /** Lähettää oman vastauksen. Ilman verkkoa Firestore jonottaa sen ja lähettää myöhemmin. */
-    fun sendResponse(alarmId: String, memberId: String, r: Resp) {
+    fun sendResponse(ctx: Context, alarmId: String, memberId: String, r: Resp) {
         if (memberId.isEmpty()) return
         val expire = Timestamp(Date(System.currentTimeMillis() + DAY))
         val alarmRef = db.collection("alarms").document(alarmId)
         alarmRef.set(mapOf("expireAt" to expire), SetOptions.merge())
+        val app = ctx.applicationContext
         alarmRef.collection("responses").document(memberId).set(
             mapOf("status" to r.key, "at" to FieldValue.serverTimestamp(), "expireAt" to expire)
-        )
+        ).addOnSuccessListener { DiagLog.log(app, "Vastaus ${r.key} perillä palvelimella") }
+            .addOnFailureListener { e -> DiagLog.log(app, "Vastaus ${r.key} EPÄONNISTUI: ${e.javaClass.simpleName}") }
     }
 
     /** Kuuntelee vastauksia. pendingOwn = oma vastaus ei ole vielä mennyt palvelimelle. */
@@ -112,7 +128,19 @@ object Repo {
                 onChange(map, pending)
             }
 
+    /** Liittää puhelimen palokunnan testihälytyksiin. */
+    fun subscribeTestAlarms() {
+        com.google.firebase.messaging.FirebaseMessaging.getInstance().subscribeToTopic("halytys")
+    }
+
     // ---------------- Ylläpito (vain päällikkö) ----------------
+
+    /** Testihälytys kaikille: palvelintoiminto välittää sen jokaiseen hyväksyttyyn puhelimeen. */
+    suspend fun sendTestAlarm(text: String, by: String) {
+        db.collection("testAlarms").add(
+            mapOf("text" to text, "by" to by, "created" to FieldValue.serverTimestamp())
+        ).await()
+    }
 
     fun listenDevices(onChange: (List<DeviceInfo>) -> Unit): ListenerRegistration =
         db.collection("devices").addSnapshotListener { snap, _ ->
@@ -121,6 +149,7 @@ object Repo {
                 DeviceInfo(
                     d.id, d.getString("requestedName") ?: "", d.getString("memberId") ?: "",
                     d.getBoolean("approved") == true, d.getBoolean("admin") == true,
+                    d.getString("versionName") ?: "", (d.getLong("versionCode") ?: 0L).toInt(),
                 )
             }.sortedWith(compareBy({ it.approved }, { it.requestedName })))
         }

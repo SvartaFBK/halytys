@@ -64,6 +64,7 @@ class AlarmActivity : ComponentActivity() {
             )
         }
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        fi.svartafbk.halytys.data.DiagLog.log(this, "Hälytysruutu avautui")
         setContent { HalytysTheme { AlarmScreen(onDone = ::openDetails) } }
     }
 
@@ -96,10 +97,12 @@ private fun AlarmScreen(onDone: () -> Unit) {
             )
         }
         Text("${alarm.code}  ${alarm.urgency}", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+        val name = fi.svartafbk.halytys.data.codeName(alarm.code)
+        if (name.isNotEmpty()) Text(name, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
         Text(alarm.address, color = Color.White, fontSize = 20.sp)
         Text(
             formatElapsed(elapsed.coerceAtMost(LOCK_MS)),
-            color = if (locked) C.TextDim else Color.White, fontSize = 44.sp, fontWeight = FontWeight.Bold,
+            color = if (locked) C.TextDim else Color.White, fontSize = 64.sp, fontWeight = FontWeight.Black,
             modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
         )
         Spacer(Modifier.weight(1f))

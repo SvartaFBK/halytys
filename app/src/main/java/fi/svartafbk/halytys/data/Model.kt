@@ -53,6 +53,10 @@ data class Settings(
     val thrPi: Int = 2,
     val pintaCodes: List<String> = listOf("220", "221", "222", "223", "483", "484"),
     val holdSeconds: Int = 5,
+    /** Lisätään navigointiin, jos viestin osoitteesta puuttuu kunta (esim. katkennut osoite). */
+    val defaultMunicipality: String = "Raasepori",
+    /** Päällikön testihälytyksen viesti. {AIKA} korvataan lähetyshetkellä. */
+    val testMessage: String = "461; C; {AIKA}; Eteläinen Salontie; TESTIHÄLYTYS; RLU771",
 )
 
 enum class UnitGroup(val title: String) {

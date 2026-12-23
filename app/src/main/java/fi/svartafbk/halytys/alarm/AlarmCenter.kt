@@ -8,6 +8,7 @@ import android.content.Intent
 import android.provider.Telephony
 import androidx.core.content.ContextCompat
 import fi.svartafbk.halytys.data.Alarm
+import fi.svartafbk.halytys.data.DiagLog
 import fi.svartafbk.halytys.data.Prefs
 import fi.svartafbk.halytys.data.Repo
 import fi.svartafbk.halytys.data.Resp
@@ -35,12 +36,33 @@ object AlarmCenter {
         val isTest = s.testNumbers.any { sameNumber(it, sender) }
         val isAlarm = s.alarmNumbers.any { sameNumber(it, sender) }
         if (!isTest && !isAlarm) return
-        val alarm = parseAlarm(body, System.currentTimeMillis(), fromTest = isTest) ?: return
-        if (!isRelevant(alarm, s)) return
+        val src = if (isTest) "testinumerosta" else "hälytysnumerosta"
+        val alarm = parseAlarm(body, System.currentTimeMillis(), fromTest = isTest)
+        if (alarm == null) { DiagLog.log(ctx, "Viesti $src: ei hälytysmuotoa, ohitettu"); return }
+        if (!isRelevant(alarm, s)) { DiagLog.log(ctx, "Viesti $src: ei omaa yksikköä, ohitettu"); return }
         // Täsmälleen sama viesti toiseen kertaan (esim. kahdesta numerosta) ohitetaan.
         // Saman tehtävän päivitys (sama HÄKE-aika, esim. kiireellisyys nousee) hälyttää uudelleen.
         val cur = prefs.currentAlarm
-        if (cur != null && normalize(cur.raw) == normalize(alarm.raw)) return
+        if (cur != null && normalize(cur.raw) == normalize(alarm.raw)) {
+            DiagLog.log(ctx, "Viesti $src: sama viesti uudelleen, ohitettu"); return
+        }
+        val delay = (System.currentTimeMillis() - alarm.startMillis) / 1000
+        DiagLog.log(ctx, "Viesti $src hyväksytty: hälytys ${alarm.id}" +
+            (if (cur?.id == alarm.id) " (saman tehtävän päivitys)" else "") + ", HÄKE-ajasta ${delay} s")
+        newAlarm(ctx, alarm)
+    }
+
+    /** Päällikön testihälytys palvelimen kautta. {AIKA} = lähetyshetki HÄKE-muodossa. */
+    fun onTestBroadcast(ctx: Context, template: String, sentAt: Long) {
+        val prefs = Prefs(ctx)
+        if (!prefs.approved) return
+        val tpl = template.ifBlank { prefs.settings.testMessage }
+        val hake = java.time.Instant.ofEpochMilli(sentAt).atZone(java.time.ZoneId.of("Europe/Helsinki"))
+            .format(java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss_dd.MM.yyyy"))
+        val alarm = parseAlarm(tpl.replace("{AIKA}", hake), System.currentTimeMillis(), fromTest = true)
+        if (alarm == null) { DiagLog.log(ctx, "Testihälytys: viestipohja ei kelpaa"); return }
+        if (prefs.currentAlarm?.raw == alarm.raw) return
+        DiagLog.log(ctx, "Testihälytys päälliköltä vastaanotettu, viive ${(System.currentTimeMillis() - sentAt) / 1000} s")
         newAlarm(ctx, alarm)
     }
 
@@ -64,8 +86,11 @@ object AlarmCenter {
     }
 
     fun current(ctx: Context): Alarm? {
-        val a = Prefs(ctx).currentAlarm ?: return null
-        return if (System.currentTimeMillis() - a.receivedAt > SHOW_MS) null else a
+        val prefs = Prefs(ctx)
+        val a = prefs.currentAlarm ?: return null
+        // 24 h jälkeen hälytyksen tiedot poistetaan puhelimesta kokonaan (tietosuojaliitteen mukaisesti).
+        if (System.currentTimeMillis() - a.receivedAt > SHOW_MS) { prefs.currentAlarm = null; return null }
+        return a
     }
 
     fun isLocked(a: Alarm) = System.currentTimeMillis() - a.startMillis >= LOCK_MS
@@ -75,7 +100,8 @@ object AlarmCenter {
         val a = prefs.currentAlarm ?: return
         if (r != Resp.AUTO_NO && isLocked(a)) return
         prefs.setMyResponse(a.id, r)
-        Repo.sendResponse(a.id, prefs.memberId, r)
+        DiagLog.log(ctx, "Vastaus: ${r.key}" + if (prefs.memberId.isEmpty()) " (EI JÄSENTÄ, ei lähetetty)" else "")
+        Repo.sendResponse(ctx, a.id, prefs.memberId, r)
         cancelAutoNo(ctx)
         AlarmService.stop(ctx)
         changed()
@@ -126,6 +152,7 @@ class AutoNoReceiver : BroadcastReceiver() {
         val prefs = Prefs(ctx)
         val a = prefs.currentAlarm ?: return
         if (prefs.myResponse(a.id) != null) return
+        DiagLog.log(ctx, "4 min: ei reagointia, merkitään automaattisesti")
         AlarmCenter.respond(ctx, Resp.AUTO_NO)
     }
 }

@@ -85,6 +85,11 @@ class Prefs(context: Context) {
 
     fun clearHistory() = p.edit().remove("history").apply()
 
+    /** Viimeisin tiedossa oleva julkaisu (koodi|nimi|osoite), jotta päivitysbanneri pysyy näkyvissä. */
+    var knownRelease: String
+        get() = p.getString("knownRelease", "") ?: ""
+        set(v) = p.edit().putString("knownRelease", v).apply()
+
     var lastUpdateCheck: Long
         get() = p.getLong("lastUpdateCheck", 0)
         set(v) = p.edit().putLong("lastUpdateCheck", v).apply()
@@ -101,6 +106,8 @@ fun settingsToJson(s: Settings) = JSONObject().apply {
     put("thrStrength", s.thrStrength); put("thrRy", s.thrRy); put("thrSa", s.thrSa); put("thrPi", s.thrPi)
     put("pintaCodes", s.pintaCodes.json())
     put("holdSeconds", s.holdSeconds)
+    put("defaultMunicipality", s.defaultMunicipality)
+    put("testMessage", s.testMessage)
 }
 
 fun settingsFromJson(o: JSONObject): Settings {
@@ -116,6 +123,8 @@ fun settingsFromJson(o: JSONObject): Settings {
         thrPi = o.optInt("thrPi", d.thrPi),
         pintaCodes = o.optJSONArray("pintaCodes")?.strings() ?: d.pintaCodes,
         holdSeconds = o.optInt("holdSeconds", d.holdSeconds),
+        defaultMunicipality = o.optString("defaultMunicipality", d.defaultMunicipality),
+        testMessage = o.optString("testMessage", d.testMessage),
     )
 }
 

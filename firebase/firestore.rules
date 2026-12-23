@@ -19,7 +19,10 @@ service cloud.firestore {
         && request.resource.data.approved == false
         && request.resource.data.admin == false
         && request.resource.data.memberId == "";
-      allow update, delete: if isAdmin();
+      allow update: if isAdmin()
+        || (signedIn() && request.auth.uid == uid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['versionName', 'versionCode', 'lastSeen']));
+      allow delete: if isAdmin();
     }
 
     match /members/{id} {
@@ -30,6 +33,11 @@ service cloud.firestore {
     match /config/{id} {
       allow read: if approved();
       allow write: if isAdmin();
+    }
+
+    // Päällikön testihälytys: palvelintoiminto lähettää sen kaikille ja poistaa heti.
+    match /testAlarms/{id} {
+      allow create: if isAdmin();
     }
 
     match /alarms/{alarmId} {

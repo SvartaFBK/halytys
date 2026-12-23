@@ -82,13 +82,13 @@ fun parseAlarm(raw: String, receivedAt: Long = System.currentTimeMillis(), fromT
  * Navigointiin yksikielinen osoite: kaksikielisestä otetaan ensimmäinen kieliversio,
  * kunta perään, risteyksen X muutetaan &-merkiksi. Katkennut osoite menee sellaisenaan.
  */
-fun navigationAddress(address: String): String {
+fun navigationAddress(address: String, defaultMunicipality: String = ""): String {
     if (address.isBlank()) return ""
     val parts = address.split(',').map { it.trim() }.filter { it.isNotEmpty() }
     val firstLang = { s: String -> s.split(" / ").first().split("/").first().trim() }
     val street = firstLang(parts.first())
         .replace(Regex("""\s+[xX]\s+"""), " & ")
-    val muni = if (parts.size > 1) firstLang(parts.last()) else ""
+    val muni = if (parts.size > 1) firstLang(parts.last()) else defaultMunicipality.trim()
     return if (muni.isNotEmpty() && muni != street) "$street, $muni" else street
 }
 

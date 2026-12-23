@@ -84,7 +84,14 @@ private fun DevicesTab() {
         val b = Repo.listenMembers { members = it }
         onDispose { a.remove(); b.remove() }
     }
+    val newest = maxOf(devices.maxOfOrNull { it.versionCode } ?: 0, fi.svartafbk.halytys.BuildConfig.VERSION_CODE)
+    val old = devices.filter { it.approved && it.versionCode < newest }
     Text("Hyväksy uudet puhelimet ja liitä ne jäseneen.", color = C.TextDim)
+    Text(
+        if (old.isEmpty()) "Kaikilla uusin versio (0.1.$newest)."
+        else "Vanha versio: " + old.joinToString(", ") { it.memberId.ifEmpty { it.requestedName } },
+        color = if (old.isEmpty()) C.Green else C.Yellow, fontWeight = FontWeight.Bold,
+    )
     devices.forEach { d ->
         var pick by remember(d.uid) { mutableStateOf(d.memberId.ifEmpty { d.requestedName }) }
         var admin by remember(d.uid) { mutableStateOf(d.admin) }
@@ -96,7 +103,8 @@ private fun DevicesTab() {
             Text(
                 (if (d.approved) "✓ " else "Odottaa: ") + d.requestedName +
                     (if (d.memberId.isNotEmpty() && d.memberId != d.requestedName) " → ${d.memberId}" else "") +
-                    (if (d.admin) " (ylläpitäjä)" else ""),
+                    (if (d.admin) " (ylläpitäjä)" else "") +
+                    (if (d.approved) "  ·  " + d.versionName.ifEmpty { "versio ?" } else ""),
                 color = if (d.approved) Color.White else C.Yellow, fontWeight = FontWeight.Bold,
             )
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -173,6 +181,9 @@ private fun SettingsTab(prefs: Prefs) {
     var pinta by remember { mutableStateOf(s0.pintaCodes.joinToString(", ")) }
     var thr by remember { mutableStateOf("${s0.thrStrength} ${s0.thrRy} ${s0.thrSa} ${s0.thrPi}") }
     var hold by remember { mutableStateOf(s0.holdSeconds.toString()) }
+    var muni by remember { mutableStateOf(s0.defaultMunicipality) }
+    var testMsg by remember { mutableStateOf(s0.testMessage) }
+    var confirmTest by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
     fun list(t: String) = t.split(',', ' ', ';').map { it.trim() }.filter { it.isNotEmpty() }
@@ -184,6 +195,8 @@ private fun SettingsTab(prefs: Prefs) {
     Field("PINTA-koodit (muut koodit: SAVUT)", pinta) { pinta = it }
     Field("Rajat: VAHVUUS JOHTO SAVUT PINTA", thr) { thr = it }
     Field("Hiljennyksen pitoaika (s)", hold) { hold = it }
+    Field("Oletuskunta navigointiin (jos osoitteesta puuttuu)", muni) { muni = it }
+    Field("Testihälytyksen viesti ({AIKA} = lähetyshetki)", testMsg) { testMsg = it }
     Button(onClick = {
         val t = list(thr).mapNotNull { it.toIntOrNull() }
         val s = Settings(
@@ -192,11 +205,31 @@ private fun SettingsTab(prefs: Prefs) {
             thrStrength = t.getOrElse(0) { 4 }, thrRy = t.getOrElse(1) { 1 },
             thrSa = t.getOrElse(2) { 2 }, thrPi = t.getOrElse(3) { 2 },
             pintaCodes = list(pinta), holdSeconds = hold.toIntOrNull() ?: 5,
+            defaultMunicipality = muni.trim(),
+            testMessage = testMsg.trim(),
         )
         prefs.settings = s
         scope.launch { status = try { Repo.saveSettings(s); "Tallennettu kaikille" } catch (e: Exception) { "Virhe: ${e.message}" } }
     }) { Text("Tallenna asetukset") }
     if (status.isNotEmpty()) Text(status, color = C.Green)
+
+    Text("Testihälytys kaikille hyväksytyille puhelimille (ei tekstiviestiä):", color = C.TextDim, modifier = Modifier.padding(top = 16.dp))
+    if (!confirmTest) {
+        Button(onClick = { confirmTest = true }, colors = ButtonDefaults.buttonColors(containerColor = C.Red)) {
+            Text("Lähetä testihälytys kaikille")
+        }
+    } else {
+        Text("Hälytys soi kaikkien puhelimissa. Lähetetäänkö?", color = Color.White, fontWeight = FontWeight.Bold)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = {
+                confirmTest = false
+                scope.launch {
+                    status = try { Repo.sendTestAlarm(testMsg.trim(), prefs.memberId); "Testihälytys lähetetty" } catch (e: Exception) { "Virhe: ${e.message}" }
+                }
+            }, colors = ButtonDefaults.buttonColors(containerColor = C.Red)) { Text("Kyllä, lähetä") }
+            Button(onClick = { confirmTest = false }, colors = ButtonDefaults.buttonColors(containerColor = C.Grey)) { Text("Peruuta") }
+        }
+    }
 
     Text("Kokeilu omassa puhelimessa (ei lähetä tekstiviestiä):", color = C.TextDim, modifier = Modifier.padding(top = 16.dp))
     Button(onClick = {
