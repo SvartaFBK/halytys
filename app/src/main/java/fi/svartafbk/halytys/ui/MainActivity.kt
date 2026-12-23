@@ -59,6 +59,33 @@ import kotlinx.coroutines.launch
 
 enum class Screen { HOME, SOUND, SETUP, ADMIN }
 
+/** Punainen varoitus etusivulla, jos jokin lupa on poissa (esim. päivitys tai puhelin on poistanut sen). */
+@Composable
+private fun SetupWarning(onFix: () -> Unit) {
+    val ctx = LocalContext.current
+    var tick by remember { mutableStateOf(0) }
+    val owner = androidx.compose.ui.platform.LocalLifecycleOwner.current
+    DisposableEffect(owner) {
+        val obs = androidx.lifecycle.LifecycleEventObserver { _, e -> if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) tick++ }
+        owner.lifecycle.addObserver(obs)
+        onDispose { owner.lifecycle.removeObserver(obs) }
+    }
+    tick
+    val missing = missingSetup(ctx)
+    if (missing.isEmpty()) return
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)
+            .background(C.Red, RoundedCornerShape(10.dp)).clickable { onFix() }.padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            "Hälytys ei välttämättä toimi: tarkista asetukset (${missing.joinToString(", ")})",
+            color = Color.White, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f),
+        )
+        Text("›", color = Color.White, fontSize = 26.sp)
+    }
+}
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -95,6 +122,7 @@ private fun App() {
                 BackHandler(screen != Screen.HOME) { screen = Screen.HOME }
                 TopBar(prefs, screen, isAdmin = device?.admin ?: prefs.isAdmin) { screen = it }
                 Updater.Banner()
+                if (screen != Screen.SETUP) SetupWarning { screen = Screen.SETUP }
                 when (screen) {
                     Screen.HOME -> HomeScreen(prefs)
                     Screen.SOUND -> SoundScreen(prefs)

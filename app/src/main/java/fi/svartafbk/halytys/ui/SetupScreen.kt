@@ -48,6 +48,17 @@ import fi.svartafbk.halytys.update.Updater
 private fun granted(ctx: Context, p: String) =
     ContextCompat.checkSelfPermission(ctx, p) == PackageManager.PERMISSION_GRANTED
 
+/** Puuttuvat luvat lyhyesti. Tyhjä lista = kaikki kunnossa. */
+fun missingSetup(ctx: Context): List<String> {
+    val out = mutableListOf<String>()
+    if (!granted(ctx, Manifest.permission.RECEIVE_SMS)) out.add("tekstiviestit")
+    if (Build.VERSION.SDK_INT >= 33 && !granted(ctx, Manifest.permission.POST_NOTIFICATIONS)) out.add("ilmoitukset")
+    if (!Settings.canDrawOverlays(ctx)) out.add("näytä muiden päällä")
+    if (!ctx.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(ctx.packageName)) out.add("akun optimointi")
+    if (Build.VERSION.SDK_INT >= 34 && !ctx.getSystemService(NotificationManager::class.java).canUseFullScreenIntent()) out.add("koko näytön hälytys")
+    return out
+}
+
 /** Käyttöönoton tarkistuslista: kaikkien kohtien pitää olla vihreinä, jotta hälytys toimii varmasti. */
 @SuppressLint("BatteryLife")
 @Composable
