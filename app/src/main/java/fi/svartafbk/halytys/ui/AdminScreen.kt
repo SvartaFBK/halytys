@@ -96,6 +96,7 @@ private fun DevicesTab() {
         var pick by remember(d.uid) { mutableStateOf(d.memberId.ifEmpty { d.requestedName }) }
         var admin by remember(d.uid) { mutableStateOf(d.admin) }
         var open by remember(d.uid) { mutableStateOf(false) }
+        var confirmRemove by remember(d.uid) { mutableStateOf(false) }
         Column(
             Modifier.fillMaxWidth().background(C.Card, RoundedCornerShape(10.dp)).padding(10.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -129,9 +130,23 @@ private fun DevicesTab() {
                     enabled = members.any { it.id == pick },
                 ) { Text(if (d.approved) "Tallenna" else "Hyväksy") }
                 Button(
-                    onClick = { scope.launch { try { Repo.removeDevice(d.uid) } catch (_: Exception) {} } },
+                    onClick = { confirmRemove = true },
                     colors = ButtonDefaults.buttonColors(containerColor = C.Grey),
                 ) { Text("Poista") }
+            }
+            // Poisto vaatii vahvistuksen, ettei ketään tipu pois vahingossa.
+            if (confirmRemove) {
+                Text(
+                    "Poistetaanko ${d.memberId.ifEmpty { d.requestedName }}? Puhelin ei enää saa tietoja, ja se pitää rekisteröidä uudelleen.",
+                    color = C.Yellow, fontWeight = FontWeight.Bold,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = { confirmRemove = false; scope.launch { try { Repo.removeDevice(d.uid) } catch (_: Exception) {} } },
+                        colors = ButtonDefaults.buttonColors(containerColor = C.Red),
+                    ) { Text("Kyllä, poista") }
+                    Button(onClick = { confirmRemove = false }, colors = ButtonDefaults.buttonColors(containerColor = C.Grey)) { Text("Peruuta") }
+                }
             }
         }
     }
