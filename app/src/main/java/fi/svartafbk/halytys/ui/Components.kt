@@ -40,6 +40,7 @@ import fi.svartafbk.halytys.data.Member
 import fi.svartafbk.halytys.data.Resp
 import fi.svartafbk.halytys.data.StrengthBox
 import fi.svartafbk.halytys.data.formatElapsed
+import androidx.compose.animation.core.animateFloat
 import kotlinx.coroutines.delay
 
 object C {
@@ -160,8 +161,8 @@ fun AlarmTimer(elapsedMs: Long, baseSize: Int, modifier: Modifier = Modifier) {
         val inf = androidx.compose.animation.core.rememberInfiniteTransition(label = "pulssi")
         inf.animateFloat(
             initialValue = 1f, targetValue = 0.35f,
-            animationSpec = androidx.compose.animation.core.infiniteRepeatable(
-                androidx.compose.animation.core.tween(500),
+            animationSpec = androidx.compose.animation.core.infiniteRepeatable<Float>(
+                androidx.compose.animation.core.tween<Float>(500),
                 androidx.compose.animation.core.RepeatMode.Reverse,
             ),
             label = "alpha",
