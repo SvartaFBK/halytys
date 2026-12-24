@@ -276,10 +276,7 @@ private fun AlarmDetails(alarm: Alarm, settings: Settings, prefs: Prefs) {
                 "${alarm.code}  ${alarm.urgency}" + if (alarm.fromTest) "  (testi)" else "",
                 color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f),
             )
-            Text(
-                formatElapsed(elapsed.coerceAtMost(LOCK_MS)), fontSize = 38.sp, fontWeight = FontWeight.Black,
-                color = if (locked) C.TextDim else C.Yellow,
-            )
+            AlarmTimer(elapsed, 38)
         }
         val name = fi.svartafbk.halytys.data.codeName(alarm.code)
         if (name.isNotEmpty()) Text(name, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)

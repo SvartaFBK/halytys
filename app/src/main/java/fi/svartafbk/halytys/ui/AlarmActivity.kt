@@ -100,11 +100,9 @@ private fun AlarmScreen(onDone: () -> Unit) {
         val name = fi.svartafbk.halytys.data.codeName(alarm.code)
         if (name.isNotEmpty()) Text(name, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
         Text(alarm.address, color = Color.White, fontSize = 20.sp)
-        Text(
-            formatElapsed(elapsed.coerceAtMost(LOCK_MS)),
-            color = if (locked) C.TextDim else Color.White, fontSize = 64.sp, fontWeight = FontWeight.Black,
-            modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
-        )
+        Box(Modifier.fillMaxWidth().height(110.dp), contentAlignment = Alignment.Center) {
+            AlarmTimer(elapsed, 64)
+        }
         Spacer(Modifier.weight(1f))
         BigButton("TULOSSA (8 min)", C.Green, Color.White, !locked) { AlarmCenter.respond(ctx, Resp.ON_TIME); onDone() }
         BigButton("TULOSSA (yli 8 min)", C.Yellow, Color.Black, !locked) { AlarmCenter.respond(ctx, Resp.LATE); onDone() }

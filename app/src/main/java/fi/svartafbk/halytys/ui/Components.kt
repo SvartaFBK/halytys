@@ -39,6 +39,7 @@ import fi.svartafbk.halytys.data.BoxState
 import fi.svartafbk.halytys.data.Member
 import fi.svartafbk.halytys.data.Resp
 import fi.svartafbk.halytys.data.StrengthBox
+import fi.svartafbk.halytys.data.formatElapsed
 import kotlinx.coroutines.delay
 
 object C {
@@ -143,4 +144,38 @@ private fun MemberCell(m: Member, r: Resp?, modifier: Modifier) {
             )
         }
     }
+}
+
+/**
+ * Ajastin kuluneen ajan mukaan: 0–6 min valkoinen, 6–7 min sykkii, 7–8 min sykkii isompana,
+ * 8–20 min keltainen, 20 min harmaa. (Tabletin "Auto lähti" -värit lisätään vaiheessa 3.)
+ */
+@Composable
+fun AlarmTimer(elapsedMs: Long, baseSize: Int, modifier: Modifier = Modifier) {
+    val s = elapsedMs / 1000
+    val locked = s >= 20 * 60
+    val pulse = s in 360 until 480
+    val big = s in 420 until 480
+    val alpha = if (pulse) {
+        val inf = androidx.compose.animation.core.rememberInfiniteTransition(label = "pulssi")
+        inf.animateFloat(
+            initialValue = 1f, targetValue = 0.35f,
+            animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+                androidx.compose.animation.core.tween(500),
+                androidx.compose.animation.core.RepeatMode.Reverse,
+            ),
+            label = "alpha",
+        ).value
+    } else 1f
+    val color = when {
+        locked -> C.TextDim
+        s >= 480 -> C.Yellow
+        else -> Color.White
+    }
+    Text(
+        formatElapsed(elapsedMs.coerceAtMost(20L * 60 * 1000)),
+        color = color, fontWeight = FontWeight.Black,
+        fontSize = (if (big) baseSize * 1.3f else baseSize.toFloat()).sp,
+        modifier = modifier.alpha(alpha),
+    )
 }
