@@ -105,8 +105,34 @@ fun unitGroup(unit: String, s: Settings): UnitGroup {
     }
 }
 
-fun groupedUnits(units: List<String>, s: Settings): Map<UnitGroup, List<String>> =
-    units.groupBy { unitGroup(it, s) }.toSortedMap(compareBy { it.ordinal })
+fun groupedUnits(units: List<String>, s: Settings): Map<UnitGroup, List<String>> {
+    val guestUnits = guestUnitMap(s).keys
+    return units.groupBy { u ->
+        val g = unitGroup(u, s)
+        if (g != UnitGroup.OWN && g != UnitGroup.IMPORTANT && u.uppercase() in guestUnits) UnitGroup.GUEST else g
+    }.toSortedMap(compareBy { it.ordinal })
+}
+
+/** Vieraiden palokuntien yksiköt: yksikkö → palokunnan nimi. */
+fun guestUnitMap(s: Settings): Map<String, String> {
+    val m = LinkedHashMap<String, String>()
+    for (line in s.guestBrigades) {
+        val t = line.split(',', ';', ' ').map { it.trim().uppercase() }.filter { it.isNotEmpty() }
+        if (t.size < 2) continue
+        t.drop(1).forEach { u -> m.putIfAbsent(u, t[0]) }
+    }
+    return m
+}
+
+fun hasOwnUnit(alarm: Alarm, s: Settings): Boolean =
+    alarm.units.any { u -> s.ownUnits.any { it.equals(u, true) } }
+
+/** Vieraan palokunnan nimi, jos viestissä ei ole omaa yksikköä mutta vieraan palokunnan yksikkö on. */
+fun guestBrigadeFor(alarm: Alarm, s: Settings): String? {
+    if (hasOwnUnit(alarm, s)) return null
+    val m = guestUnitMap(s)
+    return alarm.units.firstNotNullOfOrNull { m[it.uppercase()] }
+}
 
 /** Reagoidaanko viestiin: testinumerosta aina, muuten vain jos omat yksiköt ovat mukana. */
 fun isRelevant(alarm: Alarm, s: Settings): Boolean =

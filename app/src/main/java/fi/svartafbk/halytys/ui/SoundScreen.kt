@@ -9,6 +9,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -90,6 +91,14 @@ fun SoundScreen(prefs: Prefs) {
                     color = if (sel) (if (m == SoundMode.NIGHT) Color.Black else Color.White) else color,
                 )
             }
+        }
+        var showGuest by remember { mutableStateOf(prefs.showGuest) }
+        Row(
+            Modifier.fillMaxWidth().background(C.Card, RoundedCornerShape(12.dp)).padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("Näytä vieraiden palokuntien hälytykset", color = Color.White, fontSize = 16.sp, modifier = Modifier.weight(1f))
+            androidx.compose.material3.Switch(checked = showGuest, onCheckedChange = { showGuest = it; prefs.showGuest = it })
         }
         if (mode != SoundMode.SILENT) {
             var vol by remember(mode) { mutableFloatStateOf(prefs.volume(mode).toFloat()) }

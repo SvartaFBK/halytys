@@ -8,6 +8,7 @@
     android:background="@drawable/w_bg">
 
     <ImageView
+        android:id="@+id/btn_logo"
         android:layout_width="36dp"
         android:layout_height="36dp"
         android:layout_marginEnd="4dp"

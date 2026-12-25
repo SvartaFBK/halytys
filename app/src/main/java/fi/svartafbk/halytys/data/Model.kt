@@ -14,7 +14,11 @@ data class Alarm(
     val units: List<String>,
     val receivedAt: Long,
     val fromTest: Boolean = false,
+    /** Vieraan palokunnan nimi, jos hälytys on vieras (ei omaa yksikköä). Tyhjä = oma hälytys. */
+    val guest: String = "",
 ) {
+    val isGuest: Boolean get() = guest.isNotEmpty()
+
     /** Tunniste palvelimelle: pelkkä HÄKE-aika, esim. 20261025-173709. */
     val id: String get() = alarmIdFromHake(hakeRaw) ?: "t$receivedAt"
 
@@ -57,10 +61,12 @@ data class Settings(
     val defaultMunicipality: String = "Raasepori",
     /** Päällikön testihälytyksen viesti. {AIKA} korvataan lähetyshetkellä. */
     val testMessage: String = "461; C; {AIKA}; Eteläinen Salontie; TESTIHÄLYTYS; RLU771",
+    /** Vieraat palokunnat, rivi per palokunta: "VIRKKALA, RLU631, RLU633". */
+    val guestBrigades: List<String> = emptyList(),
 )
 
 enum class UnitGroup(val title: String) {
-    OWN("Omat"), IMPORTANT("Tärkeät"), RESCUE("Pelastus"), EMS("Ensihoito"),
+    OWN("Omat"), IMPORTANT("Tärkeät"), GUEST("Vieraat"), RESCUE("Pelastus"), EMS("Ensihoito"),
     POLICE("Poliisi"), FACTORY("Tehdaspalokunta"), OTHER("Muut")
 }
 
