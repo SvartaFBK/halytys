@@ -96,7 +96,7 @@ private fun AlarmScreen(onDone: () -> Unit) {
                     alarm.fromTest -> "TESTIHÄLYTYS"
                     else -> "HÄLYTYS"
                 },
-                color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Black,
+                color = if (alarm.isGuest) Color.Black else Color.White, fontSize = 30.sp, fontWeight = FontWeight.Black,
                 modifier = Modifier.align(Alignment.Center),
             )
         }
