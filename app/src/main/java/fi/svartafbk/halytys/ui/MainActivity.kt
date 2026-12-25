@@ -235,8 +235,8 @@ private fun HomeScreen(prefs: Prefs) {
         val b = Repo.listenSettings(ctx) { settings = it }
         onDispose { a.remove(); b.remove() }
     }
-    DisposableEffect(alarm?.id) {
-        val reg = alarm?.let { Repo.listenResponses(it.id, prefs.memberId) { m, p -> responses = m; pending = p } }
+    DisposableEffect(alarm?.id, alarm?.isGuest) {
+        val reg = alarm?.takeIf { !it.isGuest }?.let { Repo.listenResponses(it.id, prefs.memberId) { m, p -> responses = m; pending = p } }
         if (alarm == null) responses = emptyMap()
         onDispose { reg?.remove() }
     }
@@ -252,10 +252,17 @@ private fun HomeScreen(prefs: Prefs) {
         } else {
             AlarmDetails(alarm, settings, prefs)
         }
-        val code = alarm?.code ?: ""
-        StrengthRow(computeBoxes(members, responses, code, settings))
-        if (pending) Text("Ei yhteyttä – vastaus lähetetään", color = C.Yellow, fontWeight = FontWeight.Bold)
-        MemberGrid(members, responses, perRow = 3)
+        if (alarm?.isGuest == true) {
+            Text(
+                "Vieraan palokunnan hälytys näkyy vain sinun puhelimessasi. Vastauksia ja ruudukkoa ei käytetä.",
+                color = C.TextDim, fontSize = 15.sp,
+            )
+        } else {
+            val code = alarm?.code ?: ""
+            StrengthRow(computeBoxes(members, responses, code, settings))
+            if (pending) Text("Ei yhteyttä – vastaus lähetetään", color = C.Yellow, fontWeight = FontWeight.Bold)
+            MemberGrid(members, responses, perRow = 3)
+        }
     }
 }
 
@@ -271,6 +278,12 @@ private fun AlarmDetails(alarm: Alarm, settings: Settings, prefs: Prefs) {
         Modifier.fillMaxWidth().background(C.Card, RoundedCornerShape(10.dp)).padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
+        if (alarm.isGuest) {
+            Text(
+                "${alarm.guest} HÄLYTTÄÄ", color = Color.Black, fontWeight = FontWeight.Black, fontSize = 22.sp,
+                modifier = Modifier.fillMaxWidth().background(C.Orange, RoundedCornerShape(8.dp)).padding(horizontal = 12.dp, vertical = 6.dp),
+            )
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 "${alarm.code}  ${alarm.urgency}" + if (alarm.fromTest) "  (testi)" else "",
@@ -287,6 +300,7 @@ private fun AlarmDetails(alarm: Alarm, settings: Settings, prefs: Prefs) {
             val color = when (g) {
                 UnitGroup.OWN -> C.Red
                 UnitGroup.IMPORTANT -> C.Orange
+                UnitGroup.GUEST -> C.Yellow
                 else -> C.TextDim
             }
             Text(
@@ -310,6 +324,7 @@ private fun AlarmDetails(alarm: Alarm, settings: Settings, prefs: Prefs) {
         }
     }
 
+    if (alarm.isGuest) return
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         RespButton("8 min", Resp.ON_TIME, C.Green, Color.White, mine, locked, Modifier.weight(1f))
         RespButton("Yli 8", Resp.LATE, C.Yellow, Color.Black, mine, locked, Modifier.weight(1f))

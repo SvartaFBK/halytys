@@ -98,4 +98,17 @@ class ParserTest {
         assertTrue(isRelevant(a, s))
         assertEquals("Mustion Ruukinkatu, Raasepori", navigationAddress("Mustion Ruukinkatu / Svartå Bruksgata, Raasepori", "Lohja"))
     }
+
+    @Test
+    fun guestBrigades() {
+        val g = s.copy(guestBrigades = listOf("VIRKKALA, RLU631, RLU633", "KARJAA, RLU731, RLU733"))
+        val v = parseAlarm("402; B; 10:00:00_01.01.2027; Testitie 1, Lohja; RLU631, RLU701")!!
+        assertEquals("VIRKKALA", guestBrigadeFor(v, g))
+        assertFalse(isRelevant(v, g))
+        val own = parseAlarm("402; B; 10:00:00_01.01.2027; Testitie 1, Raasepori; RLU731, RLU771")!!
+        assertNull(guestBrigadeFor(own, g)) // oma yksikkö mukana = oma hälytys
+        val none = parseAlarm("402; B; 10:00:00_01.01.2027; Testitie 1, Raasepori; RLU999")!!
+        assertNull(guestBrigadeFor(none, g))
+        assertEquals(listOf("RLU631"), groupedUnits(v.units, g)[UnitGroup.GUEST])
+    }
 }

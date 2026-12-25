@@ -90,6 +90,11 @@ class Prefs(context: Context) {
         get() = p.getString("knownRelease", "") ?: ""
         set(v) = p.edit().putString("knownRelease", v).apply()
 
+    /** Näytetäänkö vieraiden palokuntien hälytykset tässä puhelimessa. */
+    var showGuest: Boolean
+        get() = p.getBoolean("showGuest", true)
+        set(v) = p.edit().putBoolean("showGuest", v).apply()
+
     var lastUpdateCheck: Long
         get() = p.getLong("lastUpdateCheck", 0)
         set(v) = p.edit().putLong("lastUpdateCheck", v).apply()
@@ -108,6 +113,7 @@ fun settingsToJson(s: Settings) = JSONObject().apply {
     put("holdSeconds", s.holdSeconds)
     put("defaultMunicipality", s.defaultMunicipality)
     put("testMessage", s.testMessage)
+    put("guestBrigades", s.guestBrigades.json())
 }
 
 fun settingsFromJson(o: JSONObject): Settings {
@@ -125,16 +131,18 @@ fun settingsFromJson(o: JSONObject): Settings {
         holdSeconds = o.optInt("holdSeconds", d.holdSeconds),
         defaultMunicipality = o.optString("defaultMunicipality", d.defaultMunicipality),
         testMessage = o.optString("testMessage", d.testMessage),
+        guestBrigades = o.optJSONArray("guestBrigades")?.strings() ?: d.guestBrigades,
     )
 }
 
 fun alarmToJson(a: Alarm) = JSONObject().apply {
-    put("raw", a.raw); put("receivedAt", a.receivedAt); put("fromTest", a.fromTest)
+    put("raw", a.raw); put("receivedAt", a.receivedAt); put("fromTest", a.fromTest); put("guest", a.guest)
 }
 
 fun alarmFromJson(o: JSONObject): Alarm {
     val raw = o.getString("raw")
     val rec = o.getLong("receivedAt")
     val test = o.optBoolean("fromTest", false)
-    return parseAlarm(raw, rec, test) ?: Alarm(raw, "", "", "", "", null, "", "", raw, emptyList(), rec, test)
+    val guest = o.optString("guest", "")
+    return (parseAlarm(raw, rec, test) ?: Alarm(raw, "", "", "", "", null, "", "", raw, emptyList(), rec, test)).copy(guest = guest)
 }

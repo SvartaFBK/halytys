@@ -89,9 +89,13 @@ private fun AlarmScreen(onDone: () -> Unit) {
         Modifier.fillMaxSize().background(C.Bg).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Box(Modifier.fillMaxWidth().background(C.Red, RoundedCornerShape(10.dp)).padding(12.dp)) {
+        Box(Modifier.fillMaxWidth().background(if (alarm.isGuest) C.Orange else C.Red, RoundedCornerShape(10.dp)).padding(12.dp)) {
             Text(
-                if (alarm.fromTest) "TESTIHÄLYTYS" else "HÄLYTYS",
+                when {
+                    alarm.isGuest -> (if (alarm.fromTest) "TESTI: " else "") + "${alarm.guest} HÄLYTTÄÄ"
+                    alarm.fromTest -> "TESTIHÄLYTYS"
+                    else -> "HÄLYTYS"
+                },
                 color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Black,
                 modifier = Modifier.align(Alignment.Center),
             )
@@ -104,6 +108,14 @@ private fun AlarmScreen(onDone: () -> Unit) {
             AlarmTimer(elapsed, 64)
         }
         Spacer(Modifier.weight(1f))
+        if (alarm.isGuest) {
+            Text(
+                "Vieraan palokunnan hälytys. Vastauksia ei välitetä meidän sovellukseen.",
+                color = C.TextDim, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center,
+            )
+            BigButton("KUITTAA", C.Orange, Color.Black, true) { AlarmCenter.acknowledgeGuest(ctx); onDone() }
+            return@Column
+        }
         BigButton("TULOSSA (8 min)", C.Green, Color.White, !locked) { AlarmCenter.respond(ctx, Resp.ON_TIME); onDone() }
         BigButton("TULOSSA (yli 8 min)", C.Yellow, Color.Black, !locked) { AlarmCenter.respond(ctx, Resp.LATE); onDone() }
         BigButton("EI PÄÄSE", C.Red, Color.White, !locked) { AlarmCenter.respond(ctx, Resp.NO); onDone() }
