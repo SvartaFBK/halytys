@@ -139,14 +139,21 @@ private fun Root() {
         }
         when (screen) {
             Screen.MAIN -> {
-                val m = msgs.firstOrNull { it.receivedAt == selected } ?: msgs.firstOrNull()
-                if (m == null) {
+                val picked = msgs.firstOrNull { it.receivedAt == selected }
+                // Oletuksena: uusin alle 24 h vanha hälytys ja sen jälkeen tulleet tekstiviestit.
+                val recent = msgs.filter { now - it.receivedAt < SHOW_MS }
+                val head = picked ?: recent.firstOrNull { isAlarm(it) } ?: recent.firstOrNull()
+                if (head == null) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text("Ei hälytyksiä viimeisen 5 vuorokauden aikana.", color = C.Dim, fontSize = 20.sp)
+                        Text("Ei voimassa olevaa hälytystä.\nAiemmat löytyvät historiasta.", color = C.Dim, fontSize = 20.sp)
                     }
-                } else AlarmView(m, store.ownUnits, scale, isNewest = m == msgs.first()) { selected = null }
+                } else {
+                    val follow = if (isAlarm(head)) followUps(head, msgs) else emptyList()
+                    AlarmView(head, follow, store.ownUnits, scale, fromHistory = picked != null) { selected = null }
+                }
             }
-            Screen.HISTORY -> History(msgs, onPick = { selected = it.receivedAt; screen = Screen.MAIN }, onClear = { store.clear(); tick++ })
+            Screen.HISTORY -> History(msgs, onPick = { selected = it.receivedAt; screen = Screen.MAIN },
+                onClear = { store.clear(); tick++ }, onRemove = { store.remove(it); tick++ })
             Screen.SETTINGS -> SettingsView(store) { tick++ }
         }
     }
@@ -160,19 +167,37 @@ private fun TopBtn(text: String, onClick: () -> Unit) {
     ) { Text(text, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold) }
 }
 
+fun isAlarm(m: Msg) = parseAlarm(m.raw) != null
+
+/** Hälytyksen jälkeen tulleet pelkät tekstiviestit, seuraavaan hälytykseen asti. */
+fun followUps(alarm: Msg, all: List<Msg>): List<Msg> {
+    val next = all.filter { isAlarm(it) && it.receivedAt > alarm.receivedAt }.minOfOrNull { it.receivedAt } ?: Long.MAX_VALUE
+    return all.filter { !isAlarm(it) && it.receivedAt > alarm.receivedAt && it.receivedAt < next }.sortedBy { it.receivedAt }
+}
+
 @Composable
-private fun AlarmView(m: Msg, ownUnits: List<String>, scale: Float, isNewest: Boolean, onNewest: () -> Unit) {
+private fun TextMsg(m: Msg, scale: Float) {
+    val body = (22 * scale).sp
+    Column(Modifier.fillMaxWidth().background(C.Card, RoundedCornerShape(12.dp)).border(2.dp, C.Yellow, RoundedCornerShape(12.dp)).padding(14.dp)) {
+        Text("Viesti klo ${fmt(m.receivedAt, "HH:mm")}" + if (m.fromTest) " · testi" else "", color = C.Yellow, fontSize = (14 * scale).sp, fontWeight = FontWeight.Bold)
+        Text(m.raw, color = Color.White, fontSize = body, lineHeight = body * 1.25f)
+    }
+}
+
+@Composable
+private fun AlarmView(m: Msg, follow: List<Msg>, ownUnits: List<String>, scale: Float, fromHistory: Boolean, onNewest: () -> Unit) {
     val ctx = LocalContext.current
-    val a = parseAlarm(m.raw, m.receivedAt, m.fromTest) ?: return
-    var showRaw by remember(m.receivedAt) { mutableStateOf(false) }
     val body = (22 * scale).sp
     val label = (14 * scale).sp
+    val a = parseAlarm(m.raw, m.receivedAt, m.fromTest)
+    var showRaw by remember(m.receivedAt) { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        if (!isNewest) {
+        if (fromHistory) {
             Row(
                 Modifier.fillMaxWidth().background(C.Yellow, RoundedCornerShape(8.dp)).clickable(onClick = onNewest).padding(10.dp)
-            ) { Text("Aiempi hälytys (${fmt(m.receivedAt, "d.M. HH:mm")}) – näytä uusin", color = Color.Black, fontWeight = FontWeight.Bold) }
+            ) { Text("Historiasta (${fmt(m.receivedAt, "d.M. HH:mm")}) – palaa nykyiseen", color = Color.Black, fontWeight = FontWeight.Bold) }
         }
+        if (a == null) { TextMsg(m, scale); return@Column }
         Column(Modifier.fillMaxWidth().background(C.Red, RoundedCornerShape(12.dp)).padding(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("${a.code}  ${a.urgency}", color = Color.White, fontSize = 60.sp, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
@@ -210,22 +235,31 @@ private fun AlarmView(m: Msg, ownUnits: List<String>, scale: Float, isNewest: Bo
         )
         if (showRaw) Text(m.raw, color = Color.White, fontSize = (18 * scale).sp,
             modifier = Modifier.fillMaxWidth().background(C.Card, RoundedCornerShape(12.dp)).padding(14.dp))
-        Text("Vastaanotettu ${fmt(m.receivedAt, "d.M. HH:mm:ss")} · poistuu 5 vrk kuluttua", color = C.Dim, fontSize = 13.sp)
+        follow.forEach { TextMsg(it, scale) }
+        Text("Vastaanotettu ${fmt(m.receivedAt, "d.M. HH:mm:ss")} · näytöltä pois 24 h kuluttua, historiassa kunnes tyhjennät", color = C.Dim, fontSize = 13.sp)
         Spacer(Modifier.height(20.dp))
     }
 }
 
 @Composable
-private fun History(msgs: List<Msg>, onPick: (Msg) -> Unit, onClear: () -> Unit) {
+private fun History(msgs: List<Msg>, onPick: (Msg) -> Unit, onClear: () -> Unit, onRemove: (Msg) -> Unit) {
     var confirm by remember { mutableStateOf(false) }
+    var confirmOne by remember { mutableStateOf<Long?>(null) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Viimeiset 5 vuorokautta", color = C.Dim, fontSize = 16.sp)
+        Text("Historia (${msgs.size}) – säilyy, kunnes poistat", color = C.Dim, fontSize = 16.sp)
         if (msgs.isEmpty()) Text("Ei viestejä.", color = Color.White, fontSize = 20.sp)
         msgs.forEach { m ->
             val a = parseAlarm(m.raw, m.receivedAt, m.fromTest)
-            Column(Modifier.fillMaxWidth().background(C.Card, RoundedCornerShape(10.dp)).clickable { onPick(m) }.padding(12.dp)) {
-                Text(fmt(m.receivedAt, "d.M. HH:mm") + if (m.fromTest) "  · testi" else "", color = C.Dim, fontSize = 15.sp)
-                Text("${a?.code ?: ""}  ${a?.urgency ?: ""}   ${codeName(a?.code ?: "")}", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            Row(Modifier.fillMaxWidth().background(C.Card, RoundedCornerShape(10.dp)).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f).clickable { onPick(m) }) {
+                    Text(fmt(m.receivedAt, "d.M. HH:mm") + if (m.fromTest) "  · testi" else "", color = C.Dim, fontSize = 15.sp)
+                    if (a != null) Text("${a.code}  ${a.urgency}   ${codeName(a.code)}", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                    else Text("Viesti: " + m.raw.take(60) + if (m.raw.length > 60) "…" else "", color = C.Yellow, fontSize = 18.sp)
+                }
+                if (confirmOne == m.receivedAt) {
+                    Text("Poista", color = C.Red, fontWeight = FontWeight.Bold, modifier = Modifier.clickable { onRemove(m); confirmOne = null }.padding(8.dp))
+                    Text("Ei", color = C.Dim, modifier = Modifier.clickable { confirmOne = null }.padding(8.dp))
+                } else Text("✕", color = C.Dim, fontSize = 22.sp, modifier = Modifier.clickable { confirmOne = m.receivedAt }.padding(8.dp))
             }
         }
         if (msgs.isNotEmpty()) {
@@ -259,7 +293,7 @@ private fun SettingsView(store: Store, changed: () -> Unit) {
     val pkg = Uri.parse("package:${ctx.packageName}")
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("Asetukset", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-        Text("Sovelluksella ei ole internet-yhteyttä: viestit pysyvät vain tässä puhelimessa ja poistuvat 5 vuorokauden kuluttua.", color = C.Dim)
+        Text("Sovelluksella ei ole internet-yhteyttä: viestit pysyvät vain tässä puhelimessa. Näyttö tyhjenee 24 tunnin kuluttua, ja historia säilyy, kunnes tyhjennät sen.", color = C.Dim)
         Field("Hälytysnumerot (rivi per numero)", alarm) { alarm = it; saved = false }
         Field("Testinumerot (esim. oma puhelimesi)", test) { test = it; saved = false }
         Field("Omat yksiköt (näytetään punaisella)", own) { own = it; saved = false }
