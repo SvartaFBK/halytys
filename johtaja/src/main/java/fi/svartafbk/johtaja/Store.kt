@@ -4,10 +4,12 @@ import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** Viesti sellaisenaan. Tallennetaan vain tähän puhelimeen ja poistetaan 5 vuorokauden kuluttua. */
+/** Viesti sellaisenaan. Tallennetaan vain tähän puhelimeen; historia tyhjennetään käsin. */
 data class Msg(val raw: String, val receivedAt: Long, val fromTest: Boolean)
 
-const val KEEP_MS = 5L * 24 * 60 * 60 * 1000
+/** Näyttö tyhjenee 24 tunnin kuluttua; viesti jää historiaan. */
+const val SHOW_MS = 24L * 60 * 60 * 1000
+private const val MAX_KEEP = 300
 
 class Store(ctx: Context) {
     private val p = ctx.applicationContext.getSharedPreferences("johtaja", Context.MODE_PRIVATE)
@@ -28,26 +30,25 @@ class Store(ctx: Context) {
     private fun lines(key: String, def: String = "") =
         (p.getString(key, def) ?: def).lines().map { it.trim() }.filter { it.isNotEmpty() }
 
-    /** Viestit uusin ensin, yli 5 vrk vanhat karsittuina. */
+    /** Viestit uusin ensin. */
     fun messages(): List<Msg> {
         val arr = try { JSONArray(p.getString("msgs", "[]")) } catch (_: Exception) { JSONArray() }
-        val now = System.currentTimeMillis()
-        val all = (0 until arr.length()).map { arr.getJSONObject(it) }
+        return (0 until arr.length()).map { arr.getJSONObject(it) }
             .map { Msg(it.optString("raw"), it.optLong("at"), it.optBoolean("test")) }
-        val keep = all.filter { now - it.receivedAt < KEEP_MS }
-        if (keep.size != all.size) save(keep)
-        return keep.sortedByDescending { it.receivedAt }
+            .sortedByDescending { it.receivedAt }
     }
 
     /** Lisää viestin. Palauttaa false, jos sama viesti on jo tallessa. */
     fun add(m: Msg): Boolean {
         val cur = messages()
         if (cur.any { it.raw.trim() == m.raw.trim() }) return false
-        save(listOf(m) + cur)
+        save((listOf(m) + cur).take(MAX_KEEP))
         return true
     }
 
     fun clear() = save(emptyList())
+
+    fun remove(m: Msg) = save(messages().filter { it.receivedAt != m.receivedAt || it.raw != m.raw })
 
     private fun save(list: List<Msg>) {
         val arr = JSONArray()

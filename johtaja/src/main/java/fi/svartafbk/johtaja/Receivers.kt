@@ -9,7 +9,6 @@ import android.content.Intent
 import android.os.Build
 import android.provider.Settings
 import android.provider.Telephony
-import fi.svartafbk.halytys.data.parseAlarm
 import fi.svartafbk.halytys.data.sameNumber
 
 const val CHANNEL = "johtaja"
@@ -25,7 +24,8 @@ class SmsReceiver : BroadcastReceiver() {
         val isAlarm = s.alarmNumbers.any { sameNumber(it, sender) }
         val isTest = s.testNumbers.any { sameNumber(it, sender) }
         if (!isAlarm && !isTest) return
-        if (parseAlarm(body) == null) return // ei hälytysmuotoa
+        // Myös pelkkää tekstiä sisältävä viesti näytetään (lisätieto edelliseen hälytykseen).
+        if (body.isBlank()) return
         if (!s.add(Msg(body, System.currentTimeMillis(), isTest && !isAlarm))) return
         bringToFront(ctx)
     }
