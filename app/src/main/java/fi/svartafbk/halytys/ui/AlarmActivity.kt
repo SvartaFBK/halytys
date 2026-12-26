@@ -74,7 +74,7 @@ class AlarmActivity : ComponentActivity() {
             // Lukitus avataan vasta nyt, ja tiedot aukeavat lukituksen avaamisen jälkeen.
             km.requestDismissKeyguard(this, object : KeyguardManager.KeyguardDismissCallback() {
                 override fun onDismissSucceeded() { goToDetails() }
-                override fun onDismissCancelled() { fi.svartafbk.halytys.data.DiagLog.log(this@AlarmActivity, "Lukituksen avaus peruttu") }
+                override fun onDismissCancelled() { fi.svartafbk.halytys.data.DiagLog.log(this@AlarmActivity, "Lukituksen avaus peruttu"); finish() }
                 override fun onDismissError() { goToDetails() }
             })
         } else goToDetails()
