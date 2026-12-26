@@ -31,11 +31,6 @@ class SmsReceiver : BroadcastReceiver() {
     }
 }
 
-/** Käynnistyksen tai päivityksen jälkeen näyttö avataan uudelleen. */
-class BootReceiver : BroadcastReceiver() {
-    override fun onReceive(ctx: Context, intent: Intent) { bringToFront(ctx) }
-}
-
 /** Tuo näytön eteen. Varalla koko näytön ilmoitus, jos Android ei salli suoraa avausta. */
 fun bringToFront(ctx: Context) {
     val open = Intent(ctx, MainActivity::class.java)
