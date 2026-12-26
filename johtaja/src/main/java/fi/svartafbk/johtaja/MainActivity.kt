@@ -76,6 +76,10 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         getSystemService(NotificationManager::class.java)?.cancel(1)
     }
+
+    // Kun näyttö jää jonkin muun alle, se palaa itsestään asetetun ajan kuluttua.
+    override fun onStart() { super.onStart(); cancelReturn(this) }
+    override fun onStop() { super.onStop(); if (!isChangingConfigurations) scheduleReturn(this) }
 }
 
 fun missing(ctx: Context): List<String> {
@@ -302,6 +306,18 @@ private fun SettingsView(store: Store, changed: () -> Unit) {
             store.alarmNumbers = l(alarm); store.testNumbers = l(test); store.ownUnits = l(own).map { it.uppercase() }
             saved = true; changed()
         }, colors = ButtonDefaults.buttonColors(containerColor = C.Red)) { Text(if (saved) "Tallennettu ✓" else "Tallenna") }
+
+        Text("Palaa näyttöön automaattisesti, jos jokin muu jää auki", color = Color.White, fontSize = 17.sp)
+        var ret by remember { mutableIntStateOf(store.autoReturnMin) }
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf(0, 2, 5, 10, 30).forEach { v ->
+                Box(
+                    Modifier.background(if (ret == v) C.Red else C.Grey, RoundedCornerShape(8.dp))
+                        .clickable { ret = v; store.autoReturnMin = v }.padding(horizontal = 12.dp, vertical = 8.dp)
+                ) { Text(if (v == 0) "Pois" else "$v min", color = Color.White, fontWeight = FontWeight.Bold) }
+            }
+        }
+        Text("Huom: jos käytät navigointia samassa puhelimessa, valitse pidempi aika tai Pois.", color = C.Dim, fontSize = 13.sp)
 
         Text("Luvat", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
         Check("Tekstiviestien vastaanotto", ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECEIVE_SMS) == PackageManager.PERMISSION_GRANTED) {

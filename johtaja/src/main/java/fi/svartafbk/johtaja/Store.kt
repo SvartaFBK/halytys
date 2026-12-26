@@ -23,6 +23,10 @@ class Store(ctx: Context) {
     var ownUnits: List<String>
         get() = lines("ownUnits", "RLU771\nRLU777\nRLU7793")
         set(v) = p.edit().putString("ownUnits", v.joinToString("\n")).apply()
+    /** Palaa näyttöön automaattisesti, jos jokin muu jää auki (minuutteina, 0 = pois). */
+    var autoReturnMin: Int
+        get() = p.getInt("autoReturnMin", 10)
+        set(v) = p.edit().putInt("autoReturnMin", v).apply()
     var fontScale: Float
         get() = p.getFloat("fontScale", 1.2f)
         set(v) = p.edit().putFloat("fontScale", v.coerceIn(0.8f, 2.4f)).apply()
