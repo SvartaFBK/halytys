@@ -85,15 +85,16 @@ class AlarmService : Service() {
         val direct = SysSettings.canDrawOverlays(this)
         DiagLog.log(this, "Hälytyspalvelu käynnistyi" + (if (silentLate) " (yli 20 min, äänettä)" else "") +
             ", ruutu " + if (direct) "avataan suoraan" else "ilmoituksen kautta")
-        val b = NotificationCompat.Builder(this, if (direct) CHANNEL_QUIET else CHANNEL)
+        // Aina tärkeä kanava ja koko näytön ilmoitus varalle: jos Android jättää suoraan avatun ruudun
+        // käytössä olevan sovelluksen taakse, ilmoitus tulee heti esiin eikä vasta myöhemmin.
+        val b = NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_notif)
             .setContentTitle("HÄLYTYS")
             .setContentText("Avaa ja vastaa")
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setContentIntent(pi)
             .setOngoing(true)
-        if (direct) b.setPriority(NotificationCompat.PRIORITY_LOW)
-        else b.setPriority(NotificationCompat.PRIORITY_MAX).setFullScreenIntent(pi, true)
+        b.setPriority(NotificationCompat.PRIORITY_MAX).setFullScreenIntent(pi, true)
         val notif = b.build()
         startForeground(NOTIF_ID, notif)
 
