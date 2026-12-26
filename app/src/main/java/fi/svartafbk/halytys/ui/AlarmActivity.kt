@@ -56,7 +56,7 @@ class AlarmActivity : ComponentActivity() {
         if (Build.VERSION.SDK_INT >= 27) {
             setShowWhenLocked(true)
             setTurnScreenOn(true)
-            getSystemService(KeyguardManager::class.java)?.requestDismissKeyguard(this, null)
+            // Näytön lukitusta ei pyydetä avaamaan heti: hälytys näkyy ja siihen voi vastata lukituksen päällä.
         } else {
             @Suppress("DEPRECATION")
             window.addFlags(
@@ -69,7 +69,19 @@ class AlarmActivity : ComponentActivity() {
     }
 
     private fun openDetails() {
-        startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP))
+        val km = getSystemService(KeyguardManager::class.java)
+        if (Build.VERSION.SDK_INT >= 27 && km != null && km.isKeyguardLocked) {
+            // Lukitus avataan vasta nyt, ja tiedot aukeavat lukituksen avaamisen jälkeen.
+            km.requestDismissKeyguard(this, object : KeyguardManager.KeyguardDismissCallback() {
+                override fun onDismissSucceeded() { goToDetails() }
+                override fun onDismissCancelled() { fi.svartafbk.halytys.data.DiagLog.log(this@AlarmActivity, "Lukituksen avaus peruttu"); finish() }
+                override fun onDismissError() { goToDetails() }
+            })
+        } else goToDetails()
+    }
+
+    private fun goToDetails() {
+        startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_NEW_TASK))
         finish()
     }
 }
