@@ -90,6 +90,11 @@ class Prefs(context: Context) {
         get() = p.getString("knownRelease", "") ?: ""
         set(v) = p.edit().putString("knownRelease", v).apply()
 
+    /** Hälytysäänen kesto minuutteina (1–10), puhelinkohtainen. */
+    var soundMinutes: Int
+        get() = p.getInt("soundMinutes", 1).coerceIn(1, 10)
+        set(v) = p.edit().putInt("soundMinutes", v.coerceIn(1, 10)).apply()
+
     /** Näytetäänkö vieraiden palokuntien hälytykset tässä puhelimessa. */
     var showGuest: Boolean
         get() = p.getBoolean("showGuest", true)
