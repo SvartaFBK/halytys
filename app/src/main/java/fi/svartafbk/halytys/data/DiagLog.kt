@@ -44,6 +44,7 @@ object DiagLog {
             appendLine("Äänitila: ${p.mode.title}, voimakkuus ${p.volume(p.mode)} %")
             appendLine("Näytä muiden päällä: ${if (Settings.canDrawOverlays(ctx)) "kyllä" else "EI"}")
             appendLine("Akun optimointi pois: ${if (pm.isIgnoringBatteryOptimizations(ctx.packageName)) "kyllä" else "EI"}")
+            appendLine("Ei keskeytystä käyttämättömänä: ${if (fi.svartafbk.halytys.ui.unusedPauseOff(ctx)) "kyllä" else "EI"}")
             appendLine("Hälytysnumeroita: ${p.settings.alarmNumbers.size}, testinumeroita: ${p.settings.testNumbers.size}")
             appendLine("---")
         }
