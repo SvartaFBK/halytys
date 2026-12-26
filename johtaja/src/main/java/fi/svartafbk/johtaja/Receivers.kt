@@ -33,7 +33,14 @@ class SmsReceiver : BroadcastReceiver() {
 
 /** Ajastettu paluu näyttöön, jos jokin muu sovellus on jäänyt auki. */
 class ReturnReceiver : BroadcastReceiver() {
-    override fun onReceive(ctx: Context, intent: Intent) { bringToFront(ctx, "Johtajan näyttö", "Palaa näyttöön") }
+    override fun onReceive(ctx: Context, intent: Intent) {
+        // Puhelun aikana ei hypätä puhelunäkymän päälle; yritetään uudelleen myöhemmin.
+        val am = ctx.getSystemService(android.media.AudioManager::class.java)
+        if (am != null && (am.mode == android.media.AudioManager.MODE_IN_CALL || am.mode == android.media.AudioManager.MODE_IN_COMMUNICATION)) {
+            scheduleReturn(ctx); return
+        }
+        bringToFront(ctx, "Johtajan näyttö", "Palaa näyttöön")
+    }
 }
 
 private fun returnIntent(ctx: Context) = PendingIntent.getBroadcast(

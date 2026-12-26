@@ -202,16 +202,20 @@ private fun AlarmView(m: Msg, follow: List<Msg>, ownUnits: List<String>, scale: 
             ) { Text("Historiasta (${fmt(m.receivedAt, "d.M. HH:mm")}) – palaa nykyiseen", color = Color.Black, fontWeight = FontWeight.Bold) }
         }
         if (a == null) { TextMsg(m, scale); return@Column }
-        Column(Modifier.fillMaxWidth().background(C.Red, RoundedCornerShape(12.dp)).padding(14.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("${a.code}  ${a.urgency}", color = Color.White, fontSize = 60.sp, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
-                if (m.fromTest) Text("TESTI", color = Color.Black, fontWeight = FontWeight.Black,
-                    modifier = Modifier.background(C.Yellow, RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 4.dp))
+        // Matala otsikkopalkki: koodi ja kiireellisyys vasemmalla, selitys ja HÄKE-aika oikealla.
+        Row(
+            Modifier.fillMaxWidth().background(C.Red, RoundedCornerShape(12.dp)).padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("${a.code} ${a.urgency}", color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Black, maxLines = 1)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                val name = codeName(a.code).ifEmpty { if (a.codeField != a.code) a.codeField else "" }
+                if (name.isNotEmpty()) Text(name, color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold, lineHeight = 22.sp)
+                Text("HÄKE " + a.hakeRaw.replace('_', ' ').removeSuffix(a.hakeRaw.takeLast(5)), color = Color(0xFFFFE0E0), fontSize = 13.sp)
             }
-            val name = codeName(a.code)
-            if (name.isNotEmpty()) Text(name, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-            if (a.codeField != a.code && a.codeField.isNotBlank()) Text(a.codeField, color = Color.White, fontSize = 18.sp)
-            Text("HÄKE " + a.hakeRaw.replace('_', ' '), color = Color(0xFFFFE0E0), fontSize = 16.sp)
+            if (m.fromTest) Text("TESTI", color = Color.Black, fontWeight = FontWeight.Black,
+                modifier = Modifier.background(C.Yellow, RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 3.dp))
         }
         Column(Modifier.fillMaxWidth().background(C.Card, RoundedCornerShape(12.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             leaderRows(a).forEach { r ->
