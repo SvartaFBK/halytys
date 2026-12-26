@@ -1,6 +1,7 @@
 package fi.svartafbk.halytys.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -87,6 +88,12 @@ private fun DevicesTab() {
     val newest = maxOf(devices.maxOfOrNull { it.versionCode } ?: 0, fi.svartafbk.halytys.BuildConfig.VERSION_CODE)
     val old = devices.filter { it.approved && it.versionCode < newest }
     Text("Hyväksy uudet puhelimet ja liitä ne jäseneen.", color = C.TextDim)
+    val active = devices.filter { it.approved && it.memberId.isNotEmpty() }.map { it.memberId }.toSet().size
+    val pending = devices.count { !it.approved }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        CountBox("Aktiivisia jäseniä", "$active / ${members.size}", C.Green, Modifier.weight(1f))
+        CountBox("Odottaa hyväksyntää", "$pending", if (pending > 0) C.Yellow else C.Grey, Modifier.weight(1f))
+    }
     Text(
         if (old.isEmpty()) "Kaikilla uusin versio (0.1.$newest)."
         else "Vanha versio: " + old.joinToString(", ") { it.memberId.ifEmpty { it.requestedName } },
@@ -280,5 +287,16 @@ private fun HistoryTab(prefs: Prefs) {
             if (a.extraText.isNotBlank()) Text(a.extraText, color = C.TextDim, fontSize = 14.sp)
             Text(a.units.joinToString(", "), color = C.TextDim, fontSize = 13.sp)
         }
+    }
+}
+
+@Composable
+private fun CountBox(label: String, value: String, color: Color, modifier: Modifier) {
+    Column(
+        modifier.background(C.Card, RoundedCornerShape(10.dp)).border(2.dp, color, RoundedCornerShape(10.dp)).padding(10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(value, color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+        Text(label, color = C.TextDim, fontSize = 13.sp)
     }
 }

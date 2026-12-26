@@ -133,6 +133,12 @@ object Repo {
         com.google.firebase.messaging.FirebaseMessaging.getInstance().subscribeToTopic("halytys")
     }
 
+    /** Ylläpitäjä saa ilmoituksen uusista hyväksyntäpyynnöistä; muut eivät. */
+    fun subscribeAdmin(isAdmin: Boolean) {
+        val fm = com.google.firebase.messaging.FirebaseMessaging.getInstance()
+        if (isAdmin) fm.subscribeToTopic("yllapito") else fm.unsubscribeFromTopic("yllapito")
+    }
+
     // ---------------- Ylläpito (vain päällikkö) ----------------
 
     /** Testihälytys kaikille: palvelintoiminto välittää sen jokaiseen hyväksyttyyn puhelimeen. */

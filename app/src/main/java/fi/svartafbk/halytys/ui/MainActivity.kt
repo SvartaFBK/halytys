@@ -109,9 +109,12 @@ private fun App() {
     DisposableEffect(signedIn) {
         if (!signedIn) scope.launch { try { Repo.signIn(); signedIn = true } catch (_: Exception) {} }
         var reported = false
+        var adminSub: Boolean? = null
         val reg = if (signedIn) Repo.listenOwnDevice(ctx) {
             device = it; deviceLoaded = true
             if (it?.approved == true && !reported) { reported = true; Repo.reportVersion(); Repo.subscribeTestAlarms() }
+            val wantAdmin = it?.approved == true && it.admin
+            if (adminSub != wantAdmin) { adminSub = wantAdmin; try { Repo.subscribeAdmin(wantAdmin) } catch (_: Exception) {} }
         } else null
         onDispose { reg?.remove() }
     }
