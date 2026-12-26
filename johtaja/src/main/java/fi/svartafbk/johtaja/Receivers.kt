@@ -31,36 +31,6 @@ class SmsReceiver : BroadcastReceiver() {
     }
 }
 
-/** Ajastettu paluu näyttöön, jos jokin muu sovellus on jäänyt auki. */
-class ReturnReceiver : BroadcastReceiver() {
-    override fun onReceive(ctx: Context, intent: Intent) {
-        // Puhelun aikana ei hypätä puhelunäkymän päälle; yritetään uudelleen myöhemmin.
-        val am = ctx.getSystemService(android.media.AudioManager::class.java)
-        if (am != null && (am.mode == android.media.AudioManager.MODE_IN_CALL || am.mode == android.media.AudioManager.MODE_IN_COMMUNICATION)) {
-            scheduleReturn(ctx); return
-        }
-        bringToFront(ctx, "Johtajan näyttö", "Palaa näyttöön")
-    }
-}
-
-private fun returnIntent(ctx: Context) = PendingIntent.getBroadcast(
-    ctx, 2, Intent(ctx, ReturnReceiver::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-)
-
-fun scheduleReturn(ctx: Context) {
-    val min = Store(ctx).autoReturnMin
-    if (min <= 0) return
-    val am = ctx.getSystemService(android.app.AlarmManager::class.java) ?: return
-    am.setAndAllowWhileIdle(
-        android.app.AlarmManager.ELAPSED_REALTIME_WAKEUP,
-        android.os.SystemClock.elapsedRealtime() + min * 60_000L, returnIntent(ctx),
-    )
-}
-
-fun cancelReturn(ctx: Context) {
-    ctx.getSystemService(android.app.AlarmManager::class.java)?.cancel(returnIntent(ctx))
-}
-
 /** Tuo näytön eteen. Varalla koko näytön ilmoitus, jos Android ei salli suoraa avausta. */
 fun bringToFront(ctx: Context, title: String = "Uusi hälytys", text: String = "Avaa johtajan näyttö") {
     val open = Intent(ctx, MainActivity::class.java)
