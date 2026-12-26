@@ -3,6 +3,8 @@ name: Rakenna ja julkaise
 on:
   push:
     branches: [main]
+    # Johtajan näytön muutokset eivät julkaise jäsenten sovellusta.
+    paths-ignore: ["johtaja/**", ".github/workflows/johtaja.yml", ".github/workflows/build.yml", "settings.gradle.kts"]
   workflow_dispatch:
 
 permissions:

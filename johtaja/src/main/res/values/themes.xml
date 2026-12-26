@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Johtaja" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#FF111214</item>
+        <item name="android:statusBarColor">#FF111214</item>
+        <item name="android:navigationBarColor">#FF111214</item>
+    </style>
+    <color name="ic_bg">#FF161616</color>
+</resources>
