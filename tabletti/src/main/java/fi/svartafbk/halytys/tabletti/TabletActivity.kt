@@ -146,7 +146,7 @@ private fun Main() {
             }
             Spacer(Modifier.width(10.dp))
             // Tasaleveät numerot, ettei yläpalkki hypi kellon mukana.
-            Text(formatClock(now), color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold, fontFeatureSettings = "tnum")
+            Text(formatClock(now), color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold, style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"))
         }
         // Takaisin-ele sulkee asetukset.
         androidx.activity.compose.BackHandler(enabled = showSetup) { showSetup = false }
