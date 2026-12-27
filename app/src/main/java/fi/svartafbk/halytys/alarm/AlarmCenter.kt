@@ -132,6 +132,9 @@ object AlarmCenter {
         return a
     }
 
+    /** Pakottaa näkymän päivityksen (esim. vieraan hälytyksen poistuminen). */
+    fun refresh() = changed()
+
     fun isLocked(a: Alarm) = System.currentTimeMillis() - a.startMillis >= LOCK_MS
 
     fun respond(ctx: Context, r: Resp) {

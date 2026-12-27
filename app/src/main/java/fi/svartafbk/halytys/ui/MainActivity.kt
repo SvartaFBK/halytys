@@ -29,6 +29,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -228,6 +229,14 @@ private fun HomeScreen(prefs: Prefs) {
     val ctx = LocalContext.current
     AlarmCenter.version.collectAsState().value
     val alarm = AlarmCenter.current(ctx)
+    // Vieraan palokunnan hälytys poistuu 20 min kohdalla, vaikka sovellus olisi auki.
+    LaunchedEffect(alarm?.id, alarm?.isGuest) {
+        if (alarm?.isGuest == true) {
+            val wait = alarm.startMillis + fi.svartafbk.halytys.alarm.LOCK_MS - System.currentTimeMillis()
+            if (wait > 0) kotlinx.coroutines.delay(wait + 1000)
+            AlarmCenter.refresh()
+        }
+    }
     var members by remember { mutableStateOf<List<Member>>(emptyList()) }
     var settings by remember { mutableStateOf(prefs.settings) }
     var responses by remember { mutableStateOf<Map<String, Resp>>(emptyMap()) }
