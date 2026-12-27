@@ -146,7 +146,10 @@ private fun Main() {
             }
             Spacer(Modifier.width(10.dp))
             // Tasaleveät numerot, ettei yläpalkki hypi kellon mukana.
-            Text(formatClock(now), color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold, style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"))
+            // Kiinteä leveys: tabletin oma fontti ei tue tasaleveitä numeroita, joten nappi pysyy paikallaan näin.
+            Box(Modifier.width(150.dp), contentAlignment = Alignment.CenterEnd) {
+                Text(formatClock(now), color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            }
         }
         // Takaisin-ele sulkee asetukset.
         androidx.activity.compose.BackHandler(enabled = showSetup) { showSetup = false }
