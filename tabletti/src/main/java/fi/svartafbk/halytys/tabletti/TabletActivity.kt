@@ -130,15 +130,20 @@ private fun Main() {
     Column(Modifier.fillMaxSize().padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         // Yläpalkki
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Image(painterResource(R.drawable.logo), null, Modifier.size(40.dp))
+            Image(painterResource(R.drawable.logo), null, Modifier.size(40.dp).clickable { showSetup = false })
             Spacer(Modifier.width(10.dp))
             Text("Svartå FBK", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.weight(1f))
-            if (missing(ctx).isNotEmpty()) SmallBtn("Asetukset kesken", C.Red) { showSetup = !showSetup }
-            else SmallBtn(if (showSetup) "Sulje" else "Asetukset", C.Grey) { showSetup = !showSetup }
+            when {
+                showSetup -> SmallBtn("Sulje", C.Grey) { showSetup = false }
+                missing(ctx).isNotEmpty() -> SmallBtn("Asetukset kesken", C.Red) { showSetup = true }
+                else -> SmallBtn("Asetukset", C.Grey) { showSetup = true }
+            }
             Spacer(Modifier.width(10.dp))
             Text(formatClock(now), color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
         }
+        // Takaisin-ele sulkee asetukset.
+        androidx.activity.compose.BackHandler(enabled = showSetup) { showSetup = false }
         if (showSetup) { Setup(); return@Column }
         Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             // Vasen puoli
@@ -312,7 +317,9 @@ private fun Setup() {
             ctx.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, pkg))
         }
         Check("Akun optimointi pois", ctx.getSystemService(android.os.PowerManager::class.java).isIgnoringBatteryOptimizations(ctx.packageName)) {
-            ctx.startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, pkg))
+            // Avaa Androidin oman kysymyksen "Salli sovelluksen toimia aina taustalla?"; varalla sovelluksen asetukset.
+            try { ctx.startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, pkg)) }
+            catch (_: Exception) { ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg)) }
         }
         Text("Versio ${fi.svartafbk.halytys.BuildConfig.VERSION_NAME}", color = C.TextDim, fontSize = 14.sp)
     }
