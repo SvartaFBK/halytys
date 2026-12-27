@@ -32,7 +32,7 @@ class SmsReceiver : BroadcastReceiver() {
 }
 
 /** Tuo näytön eteen. Varalla koko näytön ilmoitus, jos Android ei salli suoraa avausta. */
-fun bringToFront(ctx: Context) {
+fun bringToFront(ctx: Context, title: String = "Uusi hälytys", text: String = "Avaa johtajan näyttö") {
     val open = Intent(ctx, MainActivity::class.java)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
     if (Settings.canDrawOverlays(ctx)) {
@@ -47,8 +47,8 @@ fun bringToFront(ctx: Context) {
     val pi = PendingIntent.getActivity(ctx, 1, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     val n = androidx.core.app.NotificationCompat.Builder(ctx, CHANNEL)
         .setSmallIcon(R.drawable.ic_notif)
-        .setContentTitle("Uusi hälytys")
-        .setContentText("Avaa johtajan näyttö")
+        .setContentTitle(title)
+        .setContentText(text)
         .setPriority(androidx.core.app.NotificationCompat.PRIORITY_MAX)
         .setCategory(androidx.core.app.NotificationCompat.CATEGORY_ALARM)
         .setSilent(true)
