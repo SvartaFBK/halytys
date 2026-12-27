@@ -25,6 +25,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -116,18 +120,20 @@ private fun Root() {
 
     Column(Modifier.fillMaxSize().background(C.Bg).systemBarsPadding().padding(horizontal = 12.dp)) {
         Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Image(painterResource(R.drawable.logo), null, Modifier.size(44.dp).clickable { screen = Screen.MAIN; selected = null })
-            Spacer(Modifier.width(10.dp))
-            Text(fmt(now, "HH:mm"), color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+            Image(painterResource(R.drawable.logo), null, Modifier.size(40.dp).clickable { screen = Screen.MAIN; selected = null })
+            Spacer(Modifier.width(8.dp))
+            Text(fmt(now, "HH:mm"), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1)
             Spacer(Modifier.weight(1f))
             if (screen == Screen.MAIN) {
                 TopBtn("A−") { scale = (scale - 0.1f).coerceAtLeast(0.8f); store.fontScale = scale }
                 TopBtn("A+") { scale = (scale + 0.1f).coerceAtMost(2.4f); store.fontScale = scale }
             }
-            TopBtn(if (screen == Screen.HISTORY) "Sulje" else "Aiemmat") {
+            IconBtn(if (screen == Screen.HISTORY) Icons.Filled.Close else Icons.AutoMirrored.Filled.List, "Historia") {
                 screen = if (screen == Screen.HISTORY) Screen.MAIN else Screen.HISTORY
             }
-            TopBtn("⚙") { screen = if (screen == Screen.SETTINGS) Screen.MAIN else Screen.SETTINGS }
+            IconBtn(if (screen == Screen.SETTINGS) Icons.Filled.Close else Icons.Filled.Settings, "Asetukset") {
+                screen = if (screen == Screen.SETTINGS) Screen.MAIN else Screen.SETTINGS
+            }
         }
         if (miss.isNotEmpty() && screen != Screen.SETTINGS) {
             Text(
@@ -162,9 +168,18 @@ private fun Root() {
 @Composable
 private fun TopBtn(text: String, onClick: () -> Unit) {
     Box(
-        Modifier.padding(start = 6.dp).background(C.Grey, RoundedCornerShape(8.dp)).clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 10.dp)
-    ) { Text(text, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold) }
+        Modifier.padding(start = 6.dp).size(46.dp).background(C.Grey, RoundedCornerShape(8.dp)).clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { Text(text, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
+}
+
+/** Kuvakenappi, jotta yläpalkki mahtuu kapeallekin näytölle yhdelle riville. */
+@Composable
+private fun IconBtn(icon: androidx.compose.ui.graphics.vector.ImageVector, desc: String, onClick: () -> Unit) {
+    Box(
+        Modifier.padding(start = 6.dp).size(46.dp).background(C.Grey, RoundedCornerShape(8.dp)).clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { Icon(icon, contentDescription = desc, tint = Color.White, modifier = Modifier.size(26.dp)) }
 }
 
 fun isAlarm(m: Msg) = parseAlarm(m.raw) != null
