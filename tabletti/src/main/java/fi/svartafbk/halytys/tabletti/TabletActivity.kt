@@ -65,7 +65,12 @@ private fun Root() {
         val job = kotlinx.coroutines.MainScope().launch {
             try {
                 Repo.signIn()
-                reg = Repo.listenOwnDevice(ctx) { d -> device = d; registered = d != null; approved = d?.approved == true }
+                var reported = false
+                reg = Repo.listenOwnDevice(ctx) { d ->
+                    device = d; registered = d != null; approved = d?.approved == true
+                    // Tabletin versio näkyy päällikölle Ylläpito → Laitteet (oma numerointi 1.x).
+                    if (approved && !reported) { reported = true; try { Repo.reportVersion() } catch (_: Exception) {} }
+                }
             } catch (_: Exception) {}
         }
         onDispose { job.cancel(); reg?.remove() }
