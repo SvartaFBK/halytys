@@ -309,7 +309,14 @@ private fun AlarmDetails(alarm: Alarm, settings: Settings, prefs: Prefs, truck: 
             AlarmTimer(if (dep != null) dep - alarm.startMillis else elapsed, 38, frozen = dep != null)
         }
         val dep = truck.departedAt
-        if (!alarm.isGuest && dep != null) Text("Auto lähti ${fi.svartafbk.halytys.data.formatClock(dep)}", color = C.Green, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+        // Alkuperäinen hälytysaika (HÄKE) pienellä, ja auton lähtöaika samalla rivillä.
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Hälytetty ${fi.svartafbk.halytys.data.formatClock(alarm.startMillis)}", color = C.TextDim, fontSize = 14.sp)
+            if (!alarm.isGuest && dep != null) {
+                Spacer(Modifier.width(14.dp))
+                Text("Auto lähti ${fi.svartafbk.halytys.data.formatClock(dep)}", color = C.Green, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+            }
+        }
         val name = fi.svartafbk.halytys.data.codeName(alarm.code)
         if (name.isNotEmpty()) Text(name, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
         if (alarm.codeField != alarm.code && alarm.codeField.isNotBlank()) Text(alarm.codeField, color = C.TextDim)
