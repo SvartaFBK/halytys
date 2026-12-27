@@ -69,7 +69,7 @@ private fun Root() {
                 reg = Repo.listenOwnDevice(ctx) { d ->
                     device = d; registered = d != null; approved = d?.approved == true
                     // Tabletin versio näkyy päällikölle Ylläpito → Laitteet (oma numerointi 1.x).
-                    if (approved && !reported) { reported = true; try { Repo.reportVersion() } catch (_: Exception) {} }
+                    if (approved && !reported) { reported = true; try { Repo.reportVersion(); Repo.subscribeTestAlarms() } catch (_: Exception) {} }
                 }
             } catch (_: Exception) {}
         }
