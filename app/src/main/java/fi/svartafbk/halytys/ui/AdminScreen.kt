@@ -135,8 +135,9 @@ private fun DevicesTab() {
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(
-                    onClick = { scope.launch { try { Repo.approveDevice(d.uid, pick, admin) } catch (_: Exception) {} } },
-                    enabled = members.any { it.id == pick },
+                    // Auton tabletti hyväksytään ilman jäsentä.
+                    onClick = { scope.launch { try { Repo.approveDevice(d.uid, if (d.requestedName.startsWith("TABLETTI")) "" else pick, admin) } catch (_: Exception) {} } },
+                    enabled = d.requestedName.startsWith("TABLETTI") || members.any { it.id == pick },
                 ) { Text(if (d.approved) "Tallenna" else "Hyväksy") }
                 Button(
                     onClick = { confirmRemove = true },
