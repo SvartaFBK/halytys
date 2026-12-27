@@ -188,7 +188,7 @@ fun AlarmTimer(elapsedMs: Long, baseSize: Int, modifier: Modifier = Modifier, fr
     }
     Text(
         formatElapsed(elapsedMs.coerceAtMost(20L * 60 * 1000)),
-        color = color, fontWeight = FontWeight.Black,
+        color = color, fontWeight = FontWeight.Black, fontFeatureSettings = "tnum",
         fontSize = (if (big) baseSize * 1.3f else baseSize.toFloat()).sp,
         modifier = modifier.alpha(alpha),
     )
