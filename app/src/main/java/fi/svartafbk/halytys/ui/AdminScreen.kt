@@ -220,7 +220,7 @@ private fun SettingsTab(prefs: Prefs) {
     Field("Hiljennyksen pitoaika (s)", hold) { hold = it }
     Field("Oletuskunta navigointiin (jos osoitteesta puuttuu)", muni) { muni = it }
     Field("Testihälytyksen viesti ({AIKA} = lähetyshetki)", testMsg) { testMsg = it }
-    Text("Vieraat palokunnat: rivi per palokunta, ensin nimi ja sitten yksiköt. Esim. VIRKKALA, RLU631, RLU633", color = C.TextDim, fontSize = 14.sp)
+    Text("Vieraat palokunnat: rivi per palokunta, ensin nimi ja sitten yksiköt. Esim. VIRKKALA, RLU631, RLU633 tai VIRKKALA, RLU63* (tähti = kaikki RLU63-alkuiset)", color = C.TextDim, fontSize = 14.sp)
     OutlinedTextField(value = guests, onValueChange = { guests = it }, label = { Text("Vieraat palokunnat") },
         modifier = Modifier.fillMaxWidth().heightIn(min = 110.dp))
     Button(onClick = {

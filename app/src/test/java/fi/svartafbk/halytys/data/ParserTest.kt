@@ -119,4 +119,14 @@ class ParserTest {
         assertEquals("Sappi TPK", m["IR151"])
         assertEquals("Virkkala", m["RLU633"])
     }
+
+    @Test
+    fun guestPrefix() {
+        val g = s.copy(guestBrigades = listOf("Virkkala, RLU63*", "Lohja tikas, RLU606"))
+        assertEquals("Virkkala", guestNameFor("RLU637", g))
+        assertEquals("Lohja tikas", guestNameFor("rlu606", g))
+        assertNull(guestNameFor("RLU601", g))
+        val a = parseAlarm("402; B; 10:00:00_01.01.2027; Testitie 1, Lohja; RLU639, RLU601")!!
+        assertEquals("Virkkala", guestBrigadeFor(a, g))
+    }
 }

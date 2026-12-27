@@ -308,11 +308,10 @@ private fun AlarmDetails(alarm: Alarm, settings: Settings, prefs: Prefs) {
         if (alarm.codeField != alarm.code && alarm.codeField.isNotBlank()) Text(alarm.codeField, color = C.TextDim)
         Text(alarm.address, color = Color.White, fontSize = 18.sp)
         if (alarm.extraText.isNotBlank()) Text(alarm.extraText, color = Color.White, fontSize = 17.sp)
-        val guestNames = fi.svartafbk.halytys.data.guestUnitMap(settings)
         groupedUnits(alarm.units, settings).forEach { (g, list) ->
             if (g == UnitGroup.GUEST) {
                 // Vieraiden palokuntien yksiköt palokunnan nimellä, esim. "Virkkala: RLU631, RLU633".
-                list.groupBy { guestNames[it.uppercase()] ?: g.title }.forEach { (name, units) ->
+                list.groupBy { fi.svartafbk.halytys.data.guestNameFor(it, settings) ?: g.title }.forEach { (name, units) ->
                     Text("$name: ${units.joinToString(", ")}", color = C.Yellow, fontSize = 14.sp)
                 }
                 return@forEach
