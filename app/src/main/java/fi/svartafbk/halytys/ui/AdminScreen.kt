@@ -118,7 +118,8 @@ private fun DevicesTab() {
                 color = if (d.approved) Color.White else C.Yellow, fontWeight = FontWeight.Bold,
             )
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Jäsen: $pick", color = Color.White, modifier = Modifier.weight(1f).clickable { open = !open })
+                if (d.requestedName.startsWith("TABLETTI")) Text("Auton tabletti (ei jäsentä)", color = C.TextDim, modifier = Modifier.weight(1f))
+                else Text("Jäsen: $pick", color = Color.White, modifier = Modifier.weight(1f).clickable { open = !open })
                 Checkbox(checked = admin, onCheckedChange = { admin = it })
                 Text("Ylläpito", color = C.TextDim, fontSize = 13.sp)
             }
