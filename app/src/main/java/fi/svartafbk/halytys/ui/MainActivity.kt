@@ -288,7 +288,8 @@ private fun AlarmDetails(alarm: Alarm, settings: Settings, prefs: Prefs, truck: 
     val ctx = LocalContext.current
     val now = rememberNow()
     val elapsed = now - alarm.startMillis
-    val locked = elapsed >= LOCK_MS
+    // Lukittu 20 min jälkeen tai heti kun auto on lähtenyt (korjaukset tabletilta).
+    val locked = elapsed >= LOCK_MS || truck.departedAt != null
     val mine = prefs.myResponse(alarm.id)
 
     Column(

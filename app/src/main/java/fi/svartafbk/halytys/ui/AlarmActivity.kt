@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
@@ -94,7 +95,13 @@ private fun AlarmScreen(onDone: () -> Unit) {
     val now = rememberNow()
     if (alarm == null) { LaunchedEffect(Unit) { onDone() }; return }
     val elapsed = now - alarm.startMillis
-    val locked = elapsed >= LOCK_MS
+    // Auton lähdön jälkeen vastauksia ei voi enää muuttaa puhelimesta; korjaukset tehdään tabletilla.
+    var departed by remember(alarm.id) { mutableStateOf(false) }
+    DisposableEffect(alarm.id, alarm.isGuest) {
+        val reg = if (alarm.isGuest) null else fi.svartafbk.halytys.data.Repo.listenTruck(alarm.id) { departed = it.departedAt != null }
+        onDispose { reg?.remove() }
+    }
+    val locked = elapsed >= LOCK_MS || departed
     val holdSec = Prefs(ctx).settings.holdSeconds
 
     Column(
@@ -132,7 +139,7 @@ private fun AlarmScreen(onDone: () -> Unit) {
         BigButton("TULOSSA (yli 8 min)", C.Yellow, Color.Black, !locked) { AlarmCenter.respond(ctx, Resp.LATE); onDone() }
         BigButton("EI PÄÄSE", C.Red, Color.White, !locked) { AlarmCenter.respond(ctx, Resp.NO); onDone() }
         if (locked) {
-            Text("Vastausaika (20 min) on päättynyt.", color = C.TextDim, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+            Text(if (departed) "Auto on lähtenyt, vastauksia ei voi enää muuttaa." else "Vastausaika (20 min) on päättynyt.", color = C.TextDim, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
             BigButton("SULJE", C.Grey, Color.White, true) { onDone() }
         } else {
             HoldToSilence(holdSec) { AlarmCenter.dismiss(ctx); onDone() }
