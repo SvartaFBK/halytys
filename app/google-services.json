@@ -16,6 +16,31 @@
       "api_key": [
         {
           "current_key": "AIzaSyCywDbcGFaTpZPZag2Yaaqaf4OOjHtcNY4"
+        },
+        {
+          "current_key": "AIzaSyAfmjxkJtTkkhKmLToL0mC4162346KOo9A"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:46627337001:android:364e5fef1de95c20cdfd38",
+        "android_client_info": {
+          "package_name": "fi.svartafbk.halytys.tabletti"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCywDbcGFaTpZPZag2Yaaqaf4OOjHtcNY4"
+        },
+        {
+          "current_key": "AIzaSyAfmjxkJtTkkhKmLToL0mC4162346KOo9A"
         }
       ],
       "services": {

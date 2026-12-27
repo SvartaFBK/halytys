@@ -2,6 +2,7 @@ package fi.svartafbk.halytys.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -97,11 +98,20 @@ fun StrengthRow(boxes: List<StrengthBox>, modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun MemberGrid(members: List<Member>, responses: Map<String, Resp>, perRow: Int = 3, modifier: Modifier = Modifier) {
+fun MemberGrid(
+    members: List<Member>, responses: Map<String, Resp>, perRow: Int = 3, modifier: Modifier = Modifier,
+    fixed: Set<String> = emptySet(), cellHeight: Int = 30, fontSize: Int = 12, onClick: ((Member) -> Unit)? = null,
+) {
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
         members.chunked(perRow).forEach { row ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                row.forEach { m -> MemberCell(m, responses[m.id], Modifier.weight(1f)) }
+                row.forEach { m ->
+                    MemberCell(
+                        m, responses[m.id],
+                        Modifier.weight(1f).then(if (onClick != null) Modifier.clickable { onClick(m) } else Modifier),
+                        fixed = m.id in fixed, h = cellHeight, fs = fontSize,
+                    )
+                }
                 repeat(perRow - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
@@ -109,9 +119,9 @@ fun MemberGrid(members: List<Member>, responses: Map<String, Resp>, perRow: Int 
 }
 
 @Composable
-private fun MemberCell(m: Member, r: Resp?, modifier: Modifier) {
+private fun MemberCell(m: Member, r: Resp?, modifier: Modifier, fixed: Boolean = false, h: Int = 30, fs: Int = 12) {
     val (bg, fg) = when {
-        m.noApp -> C.Grey to C.TextDim
+        m.noApp && !fixed -> C.Grey to C.TextDim
         r == Resp.ON_TIME -> C.Green to Color.White
         r == Resp.LATE -> C.Yellow to Color.Black
         r == Resp.NO -> C.Red to Color.White
@@ -121,9 +131,11 @@ private fun MemberCell(m: Member, r: Resp?, modifier: Modifier) {
     val mark = when (r) { Resp.AUTO_NO -> "*"; Resp.DISMISSED -> "–"; else -> "" }
     Box(
         modifier
-            .height(30.dp)
-            .alpha(if (m.noApp) 0.5f else 1f)
+            .height(h.dp)
+            .alpha(if (m.noApp && !fixed) 0.5f else 1f)
             .background(bg, RoundedCornerShape(5.dp))
+            // Tabletilla korjattu lähtijä: valkoinen reunus erottaa sen jäsenen omasta vastauksesta.
+            .then(if (fixed) Modifier.border(2.dp, Color.White, RoundedCornerShape(5.dp)) else Modifier)
             .then(
                 if (dashed) Modifier.drawBehind {
                     drawRoundRect(
@@ -135,7 +147,7 @@ private fun MemberCell(m: Member, r: Resp?, modifier: Modifier) {
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            m.name + mark, color = if (dashed) C.Red else fg, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+            m.name + mark, color = if (dashed) C.Red else fg, fontSize = fs.sp, fontWeight = FontWeight.Bold,
             maxLines = 1, overflow = TextOverflow.Clip, textAlign = TextAlign.Center,
         )
         if (m.ku) {
@@ -152,11 +164,12 @@ private fun MemberCell(m: Member, r: Resp?, modifier: Modifier) {
  * 8–20 min keltainen, 20 min harmaa. (Tabletin "Auto lähti" -värit lisätään vaiheessa 3.)
  */
 @Composable
-fun AlarmTimer(elapsedMs: Long, baseSize: Int, modifier: Modifier = Modifier) {
+fun AlarmTimer(elapsedMs: Long, baseSize: Int, modifier: Modifier = Modifier, frozen: Boolean = false) {
+    // frozen = auto lähti: aika ja väri pysähtyvät lähtöhetkeen, sykkiminen loppuu.
     val s = elapsedMs / 1000
     val locked = s >= 20 * 60
-    val pulse = s in 360 until 480
-    val big = s in 420 until 480
+    val pulse = !frozen && s in 360 until 480
+    val big = !frozen && s in 420 until 480
     val alpha = if (pulse) {
         val inf = androidx.compose.animation.core.rememberInfiniteTransition(label = "pulssi")
         inf.animateFloat(

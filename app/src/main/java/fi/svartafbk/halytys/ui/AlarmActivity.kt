@@ -104,7 +104,7 @@ private fun AlarmScreen(onDone: () -> Unit) {
         Box(Modifier.fillMaxWidth().background(if (alarm.isGuest) C.Orange else C.Red, RoundedCornerShape(10.dp)).padding(12.dp)) {
             Text(
                 when {
-                    alarm.isGuest -> (if (alarm.fromTest) "TESTI: " else "") + "${alarm.guest} HÄLYTTÄÄ"
+                    alarm.isGuest -> (if (alarm.fromTest) "TESTI: " else "") + "${alarm.guest.uppercase()} HÄLYTTÄÄ"
                     alarm.fromTest -> "TESTIHÄLYTYS"
                     else -> "HÄLYTYS"
                 },

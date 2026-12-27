@@ -100,6 +100,15 @@ fun SoundScreen(prefs: Prefs) {
             Text("Näytä vieraiden palokuntien hälytykset", color = Color.White, fontSize = 16.sp, modifier = Modifier.weight(1f))
             androidx.compose.material3.Switch(checked = showGuest, onCheckedChange = { showGuest = it; prefs.showGuest = it })
         }
+        var minutes by remember { mutableStateOf(prefs.soundMinutes) }
+        Column(Modifier.fillMaxWidth().background(C.Card, RoundedCornerShape(12.dp)).padding(horizontal = 16.dp, vertical = 10.dp)) {
+            Text("Hälytysäänen kesto: $minutes min", color = Color.White, fontSize = 16.sp)
+            androidx.compose.material3.Slider(
+                value = minutes.toFloat(), valueRange = 1f..10f, steps = 8,
+                onValueChange = { minutes = it.toInt(); prefs.soundMinutes = minutes },
+            )
+            Text("Ääni loppuu aiemmin, kun vastaat.", color = C.TextDim, fontSize = 13.sp)
+        }
         if (mode != SoundMode.SILENT) {
             var vol by remember(mode) { mutableFloatStateOf(prefs.volume(mode).toFloat()) }
             Text("Voimakkuus (${mode.title}): ${vol.toInt()} %", color = Color.White, fontSize = 17.sp)

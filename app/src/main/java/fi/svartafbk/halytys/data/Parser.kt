@@ -106,20 +106,36 @@ fun unitGroup(unit: String, s: Settings): UnitGroup {
 }
 
 fun groupedUnits(units: List<String>, s: Settings): Map<UnitGroup, List<String>> {
-    val guestUnits = guestUnitMap(s).keys
     return units.groupBy { u ->
         val g = unitGroup(u, s)
-        if (g != UnitGroup.OWN && g != UnitGroup.IMPORTANT && u.uppercase() in guestUnits) UnitGroup.GUEST else g
+        if (g != UnitGroup.OWN && g != UnitGroup.IMPORTANT && guestNameFor(u, s) != null) UnitGroup.GUEST else g
     }.toSortedMap(compareBy { it.ordinal })
 }
+
+/**
+ * Vieraan palokunnan nimi yksikölle. Tarkka tunnus menee ensin; "RLU63*" kattaa kaikki
+ * RLU63-alkuiset (aseman numero on tunnuksen kaksi ensimmäistä numeroa).
+ */
+fun guestNameFor(unit: String, s: Settings): String? {
+    val u = unit.trim().uppercase()
+    guestUnitMap(s)[u]?.let { return it }
+    return guestPrefixes(s).firstOrNull { (p, _) -> u.startsWith(p) }?.second
+}
+
+private fun guestPrefixes(s: Settings): List<Pair<String, String>> =
+    guestUnitMap(s).filterKeys { it.endsWith("*") && it.length > 1 }
+        .map { (k, v) -> k.dropLast(1) to v }.sortedByDescending { it.first.length }
 
 /** Vieraiden palokuntien yksiköt: yksikkö → palokunnan nimi. */
 fun guestUnitMap(s: Settings): Map<String, String> {
     val m = LinkedHashMap<String, String>()
     for (line in s.guestBrigades) {
-        val t = line.split(',', ';', ' ').map { it.trim().uppercase() }.filter { it.isNotEmpty() }
-        if (t.size < 2) continue
-        t.drop(1).forEach { u -> m.putIfAbsent(u, t[0]) }
+        // Nimi on ensimmäinen pilkulla erotettu osa (voi sisältää välilyönnin, esim. "Sappi TPK").
+        val parts = line.split(',', ';').map { it.trim() }.filter { it.isNotEmpty() }
+        if (parts.size < 2) continue
+        val name = parts[0]
+        parts.drop(1).flatMap { it.split(' ') }.map { it.trim().uppercase() }.filter { it.isNotEmpty() }
+            .forEach { u -> m.putIfAbsent(u, name) }
     }
     return m
 }
@@ -130,8 +146,7 @@ fun hasOwnUnit(alarm: Alarm, s: Settings): Boolean =
 /** Vieraan palokunnan nimi, jos viestissä ei ole omaa yksikköä mutta vieraan palokunnan yksikkö on. */
 fun guestBrigadeFor(alarm: Alarm, s: Settings): String? {
     if (hasOwnUnit(alarm, s)) return null
-    val m = guestUnitMap(s)
-    return alarm.units.firstNotNullOfOrNull { m[it.uppercase()] }
+    return alarm.units.firstNotNullOfOrNull { guestNameFor(it, s) }
 }
 
 /** Reagoidaanko viestiin: testinumerosta aina, muuten vain jos omat yksiköt ovat mukana. */

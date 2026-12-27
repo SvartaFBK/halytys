@@ -15,3 +15,4 @@ dependencyResolutionManagement {
 rootProject.name = "halytys"
 include(":app")
 include(":johtaja")
+include(":tabletti")

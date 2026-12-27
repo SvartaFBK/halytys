@@ -49,6 +49,10 @@ private fun granted(ctx: Context, p: String) =
     ContextCompat.checkSelfPermission(ctx, p) == PackageManager.PERMISSION_GRANTED
 
 /** Puuttuvat luvat lyhyesti. Tyhjä lista = kaikki kunnossa. */
+/** Android 11+: "Keskeytä toiminta, jos käyttämättä" ei saa olla päällä, ettei puhelin poista lupia. */
+fun unusedPauseOff(ctx: Context): Boolean =
+    if (Build.VERSION.SDK_INT >= 30) try { ctx.packageManager.isAutoRevokeWhitelisted } catch (_: Exception) { true } else true
+
 fun missingSetup(ctx: Context): List<String> {
     val out = mutableListOf<String>()
     if (!granted(ctx, Manifest.permission.RECEIVE_SMS)) out.add("tekstiviestit")
@@ -56,6 +60,7 @@ fun missingSetup(ctx: Context): List<String> {
     if (!Settings.canDrawOverlays(ctx)) out.add("näytä muiden päällä")
     if (!ctx.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(ctx.packageName)) out.add("akun optimointi")
     if (Build.VERSION.SDK_INT >= 34 && !ctx.getSystemService(NotificationManager::class.java).canUseFullScreenIntent()) out.add("koko näytön hälytys")
+    if (!unusedPauseOff(ctx)) out.add("käyttämättömänä keskeytys")
     return out
 }
 
@@ -100,6 +105,12 @@ fun SetupScreen() {
         }
         Item("Akun optimointi pois", pm.isIgnoringBatteryOptimizations(ctx.packageName)) {
             ctx.startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, pkg))
+        }
+        if (Build.VERSION.SDK_INT >= 30) {
+            Item("Älä keskeytä käyttämättömänä", unusedPauseOff(ctx)) {
+                try { ctx.startActivity(Intent(Intent.ACTION_AUTO_REVOKE_PERMISSIONS, pkg)) }
+                catch (_: Exception) { ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg)) }
+            }
         }
         if (Build.VERSION.SDK_INT >= 34) {
             Item("Koko näytön hälytys", nm.canUseFullScreenIntent()) {

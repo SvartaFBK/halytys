@@ -100,7 +100,7 @@ class AlarmService : Service() {
 
         val pm = getSystemService(PowerManager::class.java)
         wakeLock?.let { if (it.isHeld) it.release() }
-        wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "halytys:alarm").apply { acquire(70_000) }
+        wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "halytys:alarm").apply { acquire(Prefs(this@AlarmService).soundMinutes * 60_000L + 10_000L) }
 
         // Avaa hälytysruutu suoraan, jos lupa "näytä muiden päällä" on annettu.
         if (direct) {
@@ -111,7 +111,7 @@ class AlarmService : Service() {
         val mode = Prefs(this).mode
         if (!silentLate && mode != SoundMode.SILENT) startSound(mode)
 
-        handler.postDelayed({ stopSelf() }, 60_000)
+        handler.postDelayed({ stopSelf() }, Prefs(this).soundMinutes * 60_000L)
         return START_NOT_STICKY
     }
 
@@ -134,7 +134,7 @@ class AlarmService : Service() {
         val am = getSystemService(AudioManager::class.java)
         val inCall = am.mode == AudioManager.MODE_IN_CALL || am.mode == AudioManager.MODE_IN_COMMUNICATION
         vibrate(repeating = inCall)
-        DiagLog.log(this, "Ääni: tila ${mode.title}, ${Prefs(this).volume(mode)} %" + if (inCall) ", puhelu käynnissä (merkkiääni)" else "")
+        DiagLog.log(this, "Ääni: tila ${mode.title}, ${Prefs(this).volume(mode)} %, ${Prefs(this).soundMinutes} min" + if (inCall) ", puhelu käynnissä (merkkiääni)" else "")
         if (inCall) {
             // Puhelun aikana: toistuva lyhyt merkkiääni puhelun päälle.
             tone = ToneGenerator(AudioManager.STREAM_VOICE_CALL, 90)
@@ -162,7 +162,8 @@ class AlarmService : Service() {
             val afd = resources.openRawResourceFd(R.raw.virve)
             setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
             afd.close()
-            isLooping = false
+            // 1 min: ääni soi kerran kuten ennenkin. Pidempi kesto: ääni toistuu, kunnes aika täyttyy.
+            isLooping = Prefs(this@AlarmService).soundMinutes > 1
             setOnCompletionListener { DiagLog.log(this@AlarmService, "Ääni soi loppuun"); stopSelf() }
             prepare()
             start()

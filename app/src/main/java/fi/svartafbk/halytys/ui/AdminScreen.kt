@@ -1,6 +1,7 @@
 package fi.svartafbk.halytys.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -84,9 +85,17 @@ private fun DevicesTab() {
         val b = Repo.listenMembers { members = it }
         onDispose { a.remove(); b.remove() }
     }
-    val newest = maxOf(devices.maxOfOrNull { it.versionCode } ?: 0, fi.svartafbk.halytys.BuildConfig.VERSION_CODE)
-    val old = devices.filter { it.approved && it.versionCode < newest }
+    // Auton tabletilla on oma versionumeronsa, joten sitä ei verrata puhelinten versioon.
+    val phones = devices.filter { !it.requestedName.startsWith("TABLETTI") }
+    val newest = maxOf(phones.maxOfOrNull { it.versionCode } ?: 0, fi.svartafbk.halytys.BuildConfig.VERSION_CODE)
+    val old = phones.filter { it.approved && it.versionCode < newest }
     Text("Hyväksy uudet puhelimet ja liitä ne jäseneen.", color = C.TextDim)
+    val active = devices.filter { it.approved && it.memberId.isNotEmpty() }.map { it.memberId }.toSet().size
+    val pending = devices.count { !it.approved }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        CountBox("Aktiivisia jäseniä", "$active / ${members.size}", C.Green, Modifier.weight(1f))
+        CountBox("Odottaa hyväksyntää", "$pending", if (pending > 0) C.Yellow else C.Grey, Modifier.weight(1f))
+    }
     Text(
         if (old.isEmpty()) "Kaikilla uusin versio (0.1.$newest)."
         else "Vanha versio: " + old.joinToString(", ") { it.memberId.ifEmpty { it.requestedName } },
@@ -126,8 +135,9 @@ private fun DevicesTab() {
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(
-                    onClick = { scope.launch { try { Repo.approveDevice(d.uid, pick, admin) } catch (_: Exception) {} } },
-                    enabled = members.any { it.id == pick },
+                    // Auton tabletti hyväksytään ilman jäsentä.
+                    onClick = { scope.launch { try { Repo.approveDevice(d.uid, if (d.requestedName.startsWith("TABLETTI")) "" else pick, admin) } catch (_: Exception) {} } },
+                    enabled = d.requestedName.startsWith("TABLETTI") || members.any { it.id == pick },
                 ) { Text(if (d.approved) "Tallenna" else "Hyväksy") }
                 Button(
                     onClick = { confirmRemove = true },
@@ -213,7 +223,7 @@ private fun SettingsTab(prefs: Prefs) {
     Field("Hiljennyksen pitoaika (s)", hold) { hold = it }
     Field("Oletuskunta navigointiin (jos osoitteesta puuttuu)", muni) { muni = it }
     Field("Testihälytyksen viesti ({AIKA} = lähetyshetki)", testMsg) { testMsg = it }
-    Text("Vieraat palokunnat: rivi per palokunta, ensin nimi ja sitten yksiköt. Esim. VIRKKALA, RLU631, RLU633", color = C.TextDim, fontSize = 14.sp)
+    Text("Vieraat palokunnat: rivi per palokunta, ensin nimi ja sitten yksiköt. Esim. VIRKKALA, RLU631, RLU633 tai VIRKKALA, RLU63* (tähti = kaikki RLU63-alkuiset)", color = C.TextDim, fontSize = 14.sp)
     OutlinedTextField(value = guests, onValueChange = { guests = it }, label = { Text("Vieraat palokunnat") },
         modifier = Modifier.fillMaxWidth().heightIn(min = 110.dp))
     Button(onClick = {
@@ -280,5 +290,16 @@ private fun HistoryTab(prefs: Prefs) {
             if (a.extraText.isNotBlank()) Text(a.extraText, color = C.TextDim, fontSize = 14.sp)
             Text(a.units.joinToString(", "), color = C.TextDim, fontSize = 13.sp)
         }
+    }
+}
+
+@Composable
+private fun CountBox(label: String, value: String, color: Color, modifier: Modifier) {
+    Column(
+        modifier.background(C.Card, RoundedCornerShape(10.dp)).border(2.dp, color, RoundedCornerShape(10.dp)).padding(10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(value, color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+        Text(label, color = C.TextDim, fontSize = 13.sp)
     }
 }

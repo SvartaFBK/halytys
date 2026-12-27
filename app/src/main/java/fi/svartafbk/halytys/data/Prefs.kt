@@ -52,6 +52,14 @@ class Prefs(context: Context) {
         set(v) = p.edit().putString("settings", settingsToJson(v).toString()).apply()
 
     // --- Nykyinen hälytys (vain paikallisesti) ---
+    /** Oma hälytys, jonka vieraan palokunnan hälytys korvasi; palautetaan, kun vieras poistuu. */
+    var previousOwnAlarm: Alarm?
+        get() = p.getString("prevAlarm", null)?.let { alarmFromJson(JSONObject(it)) }
+        set(v) {
+            if (v == null) p.edit().remove("prevAlarm").apply()
+            else p.edit().putString("prevAlarm", alarmToJson(v).toString()).apply()
+        }
+
     var currentAlarm: Alarm?
         get() = p.getString("alarm", null)?.let { alarmFromJson(JSONObject(it)) }
         set(v) {
@@ -89,6 +97,11 @@ class Prefs(context: Context) {
     var knownRelease: String
         get() = p.getString("knownRelease", "") ?: ""
         set(v) = p.edit().putString("knownRelease", v).apply()
+
+    /** Hälytysäänen kesto minuutteina (1–10), puhelinkohtainen. */
+    var soundMinutes: Int
+        get() = p.getInt("soundMinutes", 1).coerceIn(1, 10)
+        set(v) = p.edit().putInt("soundMinutes", v.coerceIn(1, 10)).apply()
 
     /** Näytetäänkö vieraiden palokuntien hälytykset tässä puhelimessa. */
     var showGuest: Boolean
