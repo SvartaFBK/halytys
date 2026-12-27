@@ -128,6 +128,45 @@ object Repo {
                 onChange(map, pending)
             }
 
+    /**
+     * Auton tila hälytykseen (vain kellonajat, ei hälytyksen sisältöä): tabletin statukset
+     * ja tabletilla korjatut lähtijät. Kentät: st_matkalla, st_kohteessa, st_vapaa, st_asemalla (ms), fix {jäsen: tila}.
+     */
+    data class Truck(val status: Map<String, Long> = emptyMap(), val fix: Map<String, Resp> = emptyMap()) {
+        val departedAt: Long? get() = status["matkalla"]
+        val ended: Boolean get() = status.containsKey("vapaa") || status.containsKey("asemalla")
+    }
+
+    fun listenTruck(alarmId: String, onChange: (Truck) -> Unit): ListenerRegistration =
+        db.collection("alarms").document(alarmId).addSnapshotListener { snap, _ ->
+            val d = snap?.data ?: run { onChange(Truck()); return@addSnapshotListener }
+            val st = d.filterKeys { it.startsWith("st_") }.mapNotNull { (k, v) -> (v as? Number)?.let { k.removePrefix("st_") to it.toLong() } }.toMap()
+            @Suppress("UNCHECKED_CAST")
+            val fix = (d["fix"] as? Map<String, Any?>)?.mapNotNull { (k, v) -> Resp.from(v as? String)?.let { k to it } }?.toMap() ?: emptyMap()
+            onChange(Truck(st, fix))
+        }
+
+    fun setStatus(alarmId: String, key: String, at: Long?) {
+        val expire = Timestamp(Date(System.currentTimeMillis() + DAY))
+        db.collection("alarms").document(alarmId).set(
+            mapOf("st_$key" to (at ?: FieldValue.delete()), "expireAt" to expire), SetOptions.merge()
+        )
+    }
+
+    fun clearStatuses(alarmId: String) {
+        db.collection("alarms").document(alarmId).set(
+            listOf("matkalla", "kohteessa", "vapaa", "asemalla").associate { "st_$it" to FieldValue.delete() },
+            SetOptions.merge(),
+        )
+    }
+
+    fun setFix(alarmId: String, memberId: String, r: Resp?) {
+        val expire = Timestamp(Date(System.currentTimeMillis() + DAY))
+        db.collection("alarms").document(alarmId).set(
+            mapOf("fix" to mapOf(memberId to (r?.key ?: FieldValue.delete())), "expireAt" to expire), SetOptions.merge()
+        )
+    }
+
     /** Liittää puhelimen palokunnan testihälytyksiin. */
     fun subscribeTestAlarms() {
         com.google.firebase.messaging.FirebaseMessaging.getInstance().subscribeToTopic("halytys")

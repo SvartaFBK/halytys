@@ -247,11 +247,15 @@ private fun HomeScreen(prefs: Prefs) {
         val b = Repo.listenSettings(ctx) { settings = it }
         onDispose { a.remove(); b.remove() }
     }
+    var truck by remember { mutableStateOf(Repo.Truck()) }
     DisposableEffect(alarm?.id, alarm?.isGuest) {
         val reg = alarm?.takeIf { !it.isGuest }?.let { Repo.listenResponses(it.id, prefs.memberId) { m, p -> responses = m; pending = p } }
-        if (alarm == null) responses = emptyMap()
-        onDispose { reg?.remove() }
+        val treg = alarm?.takeIf { !it.isGuest }?.let { Repo.listenTruck(it.id) { t -> truck = t } }
+        if (alarm == null) { responses = emptyMap(); truck = Repo.Truck() }
+        onDispose { reg?.remove(); treg?.remove() }
     }
+    // Tabletilla korjatut lähtijät menevät jäsenten omien vastausten edelle.
+    val merged = responses + truck.fix
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp),
@@ -262,7 +266,7 @@ private fun HomeScreen(prefs: Prefs) {
                 Text("Ei aktiivista hälytystä", color = C.TextDim, fontSize = 18.sp)
             }
         } else {
-            AlarmDetails(alarm, settings, prefs)
+            AlarmDetails(alarm, settings, prefs, truck)
         }
         if (alarm?.isGuest == true) {
             Text(
@@ -271,15 +275,15 @@ private fun HomeScreen(prefs: Prefs) {
             )
         } else {
             val code = alarm?.code ?: ""
-            StrengthRow(computeBoxes(members, responses, code, settings))
+            StrengthRow(computeBoxes(members, merged, code, settings))
             if (pending) Text("Ei yhteyttä – vastaus lähetetään", color = C.Yellow, fontWeight = FontWeight.Bold)
-            MemberGrid(members, responses, perRow = 3)
+            MemberGrid(members, merged, perRow = 3, fixed = truck.fix.keys)
         }
     }
 }
 
 @Composable
-private fun AlarmDetails(alarm: Alarm, settings: Settings, prefs: Prefs) {
+private fun AlarmDetails(alarm: Alarm, settings: Settings, prefs: Prefs, truck: Repo.Truck = Repo.Truck()) {
     val ctx = LocalContext.current
     val now = rememberNow()
     val elapsed = now - alarm.startMillis
@@ -301,8 +305,11 @@ private fun AlarmDetails(alarm: Alarm, settings: Settings, prefs: Prefs) {
                 "${alarm.code}  ${alarm.urgency}" + if (alarm.fromTest) "  (testi)" else "",
                 color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f),
             )
-            AlarmTimer(elapsed, 38)
+            val dep = truck.departedAt
+            AlarmTimer(if (dep != null) dep - alarm.startMillis else elapsed, 38, frozen = dep != null)
         }
+        val dep = truck.departedAt
+        if (!alarm.isGuest && dep != null) Text("Auto lähti ${fi.svartafbk.halytys.data.formatClock(dep)}", color = C.Green, fontWeight = FontWeight.Bold, fontSize = 17.sp)
         val name = fi.svartafbk.halytys.data.codeName(alarm.code)
         if (name.isNotEmpty()) Text(name, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
         if (alarm.codeField != alarm.code && alarm.codeField.isNotBlank()) Text(alarm.codeField, color = C.TextDim)

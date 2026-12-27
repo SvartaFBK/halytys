@@ -85,8 +85,10 @@ private fun DevicesTab() {
         val b = Repo.listenMembers { members = it }
         onDispose { a.remove(); b.remove() }
     }
-    val newest = maxOf(devices.maxOfOrNull { it.versionCode } ?: 0, fi.svartafbk.halytys.BuildConfig.VERSION_CODE)
-    val old = devices.filter { it.approved && it.versionCode < newest }
+    // Auton tabletilla on oma versionumeronsa, joten sitä ei verrata puhelinten versioon.
+    val phones = devices.filter { !it.requestedName.startsWith("TABLETTI") }
+    val newest = maxOf(phones.maxOfOrNull { it.versionCode } ?: 0, fi.svartafbk.halytys.BuildConfig.VERSION_CODE)
+    val old = phones.filter { it.approved && it.versionCode < newest }
     Text("Hyväksy uudet puhelimet ja liitä ne jäseneen.", color = C.TextDim)
     val active = devices.filter { it.approved && it.memberId.isNotEmpty() }.map { it.memberId }.toSet().size
     val pending = devices.count { !it.approved }
