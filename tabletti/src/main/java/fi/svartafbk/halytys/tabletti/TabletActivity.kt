@@ -65,7 +65,12 @@ private fun Root() {
         val job = kotlinx.coroutines.MainScope().launch {
             try {
                 Repo.signIn()
-                reg = Repo.listenOwnDevice(ctx) { d -> device = d; registered = d != null; approved = d?.approved == true }
+                var reported = false
+                reg = Repo.listenOwnDevice(ctx) { d ->
+                    device = d; registered = d != null; approved = d?.approved == true
+                    // Tabletin versio näkyy päällikölle Ylläpito → Laitteet (oma numerointi 1.x).
+                    if (approved && !reported) { reported = true; try { Repo.reportVersion(); Repo.subscribeTestAlarms() } catch (_: Exception) {} }
+                }
             } catch (_: Exception) {}
         }
         onDispose { job.cancel(); reg?.remove() }
@@ -140,7 +145,8 @@ private fun Main() {
                 else -> SmallBtn("Asetukset", C.Grey) { showSetup = true }
             }
             Spacer(Modifier.width(10.dp))
-            Text(formatClock(now), color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+            // Tasaleveät numerot, ettei yläpalkki hypi kellon mukana.
+            Text(formatClock(now), color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold, style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"))
         }
         // Takaisin-ele sulkee asetukset.
         androidx.activity.compose.BackHandler(enabled = showSetup) { showSetup = false }
