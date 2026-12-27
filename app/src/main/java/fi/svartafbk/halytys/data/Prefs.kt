@@ -52,6 +52,14 @@ class Prefs(context: Context) {
         set(v) = p.edit().putString("settings", settingsToJson(v).toString()).apply()
 
     // --- Nykyinen hälytys (vain paikallisesti) ---
+    /** Oma hälytys, jonka vieraan palokunnan hälytys korvasi; palautetaan, kun vieras poistuu. */
+    var previousOwnAlarm: Alarm?
+        get() = p.getString("prevAlarm", null)?.let { alarmFromJson(JSONObject(it)) }
+        set(v) {
+            if (v == null) p.edit().remove("prevAlarm").apply()
+            else p.edit().putString("prevAlarm", alarmToJson(v).toString()).apply()
+        }
+
     var currentAlarm: Alarm?
         get() = p.getString("alarm", null)?.let { alarmFromJson(JSONObject(it)) }
         set(v) {

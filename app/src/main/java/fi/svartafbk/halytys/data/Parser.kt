@@ -117,9 +117,12 @@ fun groupedUnits(units: List<String>, s: Settings): Map<UnitGroup, List<String>>
 fun guestUnitMap(s: Settings): Map<String, String> {
     val m = LinkedHashMap<String, String>()
     for (line in s.guestBrigades) {
-        val t = line.split(',', ';', ' ').map { it.trim().uppercase() }.filter { it.isNotEmpty() }
-        if (t.size < 2) continue
-        t.drop(1).forEach { u -> m.putIfAbsent(u, t[0]) }
+        // Nimi on ensimmäinen pilkulla erotettu osa (voi sisältää välilyönnin, esim. "Sappi TPK").
+        val parts = line.split(',', ';').map { it.trim() }.filter { it.isNotEmpty() }
+        if (parts.size < 2) continue
+        val name = parts[0]
+        parts.drop(1).flatMap { it.split(' ') }.map { it.trim().uppercase() }.filter { it.isNotEmpty() }
+            .forEach { u -> m.putIfAbsent(u, name) }
     }
     return m
 }

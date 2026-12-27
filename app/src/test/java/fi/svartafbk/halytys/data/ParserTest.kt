@@ -111,4 +111,12 @@ class ParserTest {
         assertNull(guestBrigadeFor(none, g))
         assertEquals(listOf("RLU631"), groupedUnits(v.units, g)[UnitGroup.GUEST])
     }
+
+    @Test
+    fun guestNameWithSpace() {
+        val g = s.copy(guestBrigades = listOf("Sappi TPK, IR151", "Virkkala, RLU631 RLU633"))
+        val m = guestUnitMap(g)
+        assertEquals("Sappi TPK", m["IR151"])
+        assertEquals("Virkkala", m["RLU633"])
+    }
 }

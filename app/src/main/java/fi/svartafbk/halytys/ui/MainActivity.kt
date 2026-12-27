@@ -283,7 +283,7 @@ private fun AlarmDetails(alarm: Alarm, settings: Settings, prefs: Prefs) {
     ) {
         if (alarm.isGuest) {
             Text(
-                "${alarm.guest} HÄLYTTÄÄ", color = Color.Black, fontWeight = FontWeight.Black, fontSize = 22.sp,
+                "${alarm.guest.uppercase()} HÄLYTTÄÄ", color = Color.Black, fontWeight = FontWeight.Black, fontSize = 22.sp,
                 modifier = Modifier.fillMaxWidth().background(C.Orange, RoundedCornerShape(8.dp)).padding(horizontal = 12.dp, vertical = 6.dp),
             )
         }
@@ -299,7 +299,15 @@ private fun AlarmDetails(alarm: Alarm, settings: Settings, prefs: Prefs) {
         if (alarm.codeField != alarm.code && alarm.codeField.isNotBlank()) Text(alarm.codeField, color = C.TextDim)
         Text(alarm.address, color = Color.White, fontSize = 18.sp)
         if (alarm.extraText.isNotBlank()) Text(alarm.extraText, color = Color.White, fontSize = 17.sp)
+        val guestNames = fi.svartafbk.halytys.data.guestUnitMap(settings)
         groupedUnits(alarm.units, settings).forEach { (g, list) ->
+            if (g == UnitGroup.GUEST) {
+                // Vieraiden palokuntien yksiköt palokunnan nimellä, esim. "Virkkala: RLU631, RLU633".
+                list.groupBy { guestNames[it.uppercase()] ?: g.title }.forEach { (name, units) ->
+                    Text("$name: ${units.joinToString(", ")}", color = C.Yellow, fontSize = 14.sp)
+                }
+                return@forEach
+            }
             val color = when (g) {
                 UnitGroup.OWN -> C.Red
                 UnitGroup.IMPORTANT -> C.Orange

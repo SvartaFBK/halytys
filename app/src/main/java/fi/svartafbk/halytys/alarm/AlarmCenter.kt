@@ -82,6 +82,7 @@ object AlarmCenter {
             DiagLog.log(ctx, "Viesti $src: vieras palokunta ${alarm.guest}, oma hälytys käynnissä, ohitettu"); return
         }
         DiagLog.log(ctx, "Viesti $src: vieras palokunta ${alarm.guest} hälyttää")
+        if (cur != null && !cur.isGuest) prefs.previousOwnAlarm = cur
         prefs.currentAlarm = alarm
         if (prefs.isAdmin) prefs.addHistory(alarm)
         cancelAutoNo(ctx)
@@ -100,6 +101,7 @@ object AlarmCenter {
 
     fun newAlarm(ctx: Context, alarm: Alarm) {
         val prefs = Prefs(ctx)
+        prefs.previousOwnAlarm = null
         prefs.currentAlarm = alarm
         if (prefs.isAdmin) prefs.addHistory(alarm)
         changed()
@@ -117,7 +119,14 @@ object AlarmCenter {
 
     fun current(ctx: Context): Alarm? {
         val prefs = Prefs(ctx)
-        val a = prefs.currentAlarm ?: return null
+        var a = prefs.currentAlarm ?: return null
+        // Vieraan palokunnan hälytys poistuu 20 min kuluttua; näkymä palaa edelliseen omaan hälytykseen.
+        if (a.isGuest && isLocked(a)) {
+            val prev = prefs.previousOwnAlarm?.takeIf { System.currentTimeMillis() - it.receivedAt <= SHOW_MS }
+            prefs.previousOwnAlarm = null
+            prefs.currentAlarm = prev
+            a = prev ?: return null
+        }
         // 24 h jälkeen hälytyksen tiedot poistetaan puhelimesta kokonaan (tietosuojaliitteen mukaisesti).
         if (System.currentTimeMillis() - a.receivedAt > SHOW_MS) { prefs.currentAlarm = null; return null }
         return a
