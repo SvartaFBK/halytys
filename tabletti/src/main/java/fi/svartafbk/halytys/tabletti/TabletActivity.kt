@@ -25,6 +25,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -131,6 +132,32 @@ private fun Main() {
     val merged = responses + truck.fix
     val st = truck.status
     val ended = st.containsKey("vapaa") || (st.containsKey("asemalla") && st.containsKey("matkalla"))
+
+    // Sijainti, kartta ja automaattiset statukset
+    var locTick by remember { mutableIntStateOf(0) }
+    LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(3000); locTick++ } }
+    val locationOn = remember(locTick) { hasLocation(ctx) }
+    val fix by rememberLocation(ctx, locationOn && alarm != null)
+    var target by remember { mutableStateOf<com.google.android.gms.maps.model.LatLng?>(null) }
+    var geocoded by remember { mutableStateOf(false) }
+    LaunchedEffect(alarm?.id) {
+        target = null; geocoded = false
+        if (alarm != null && !isManual(alarm)) {
+            target = geocode(ctx, navigationAddress(alarm.address, settings.defaultMunicipality))
+        }
+        geocoded = true
+    }
+    val auto = remember(alarm?.id) { AutoStatus() }
+    val sent = remember(alarm?.id) { mutableSetOf<String>() }
+    LaunchedEffect(fix) {
+        val f = fix ?: return@LaunchedEffect
+        if (alarm == null || ended || st.containsKey("vapaa")) return@LaunchedEffect
+        // Automatiikka toimii vain 4 tunnin ajan hälytyksestä.
+        if (f.at - alarm.startMillis > 4 * 3600_000L) return@LaunchedEffect
+        val key = auto.update(f, st, target?.let { it.latitude to it.longitude })
+        if (key != null && !st.containsKey(key) && sent.add(key)) Repo.setStatus(alarm.id, key, f.at)
+    }
+    var bigMap by remember { mutableStateOf(false) }
 
     Column(Modifier.fillMaxSize().padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         // Yläpalkki
@@ -254,12 +281,24 @@ private fun Main() {
                     }
                     SmallBtn("Tyhjennä", C.Grey, modifier = Modifier.weight(1f)) { if (alarm != null && st.isNotEmpty()) confirm = "tyhjenna" }
                 }
-                // Kartta tulee seuraavaan versioon; nyt navigointi Google Mapsiin.
+                // Kartta: kohde ja auto. Suurenna avaa koko näytön kartan.
                 Column(
-                    Modifier.fillMaxWidth().weight(1f).background(C.Card, RoundedCornerShape(12.dp)).padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.Bottom),
+                    Modifier.fillMaxWidth().weight(1f).background(C.Card, RoundedCornerShape(12.dp)).padding(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Text("Kartta lisätään seuraavaan versioon.", color = C.TextDim, fontSize = 15.sp)
+                    Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(10.dp))) {
+                        if (alarm != null || locationOn) TabletMap(target, fix, locationOn)
+                        else Text("Kartta näkyy hälytyksen aikana.", color = C.TextDim, fontSize = 15.sp, modifier = Modifier.align(Alignment.Center))
+                        if (alarm != null && geocoded && target == null && !isManual(alarm)) Text(
+                            "Osoitetta ei löytynyt kartalta – käytä Navigoi-nappia",
+                            color = Color.Black, fontSize = 14.sp, fontWeight = FontWeight.Bold,
+                            modifier = Modifier.align(Alignment.TopCenter).padding(6.dp).background(C.Yellow, RoundedCornerShape(6.dp)).padding(6.dp),
+                        )
+                        if (alarm != null) Box(
+                            Modifier.align(Alignment.TopEnd).padding(6.dp).background(C.Grey, RoundedCornerShape(8.dp))
+                                .clickable { bigMap = true }.padding(horizontal = 12.dp, vertical = 8.dp)
+                        ) { Text("Suurenna", color = Color.White, fontWeight = FontWeight.Bold) }
+                    }
                     val nav = alarm?.let { navigationAddress(it.address, settings.defaultMunicipality) } ?: ""
                     if (nav.isNotBlank()) Box(
                         Modifier.fillMaxWidth().background(C.Green, RoundedCornerShape(10.dp)).clickable {
@@ -269,6 +308,17 @@ private fun Main() {
                 }
             }
         }
+    }
+
+    if (bigMap && alarm != null) {
+        Box(Modifier.fillMaxSize().background(C.Bg)) {
+            TabletMap(target, fix, locationOn)
+            Box(
+                Modifier.align(Alignment.TopEnd).padding(16.dp).background(C.Red, RoundedCornerShape(10.dp))
+                    .clickable { bigMap = false }.padding(horizontal = 20.dp, vertical = 12.dp)
+            ) { Text("Sulje kartta", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold) }
+        }
+        androidx.activity.compose.BackHandler { bigMap = false }
     }
 
     confirm?.let { what ->
@@ -299,8 +349,12 @@ private fun SmallBtn(text: String, bg: Color, fg: Color = Color.White, modifier:
     ) { Text(text, color = fg, fontSize = 17.sp, fontWeight = FontWeight.Bold) }
 }
 
+fun hasLocation(ctx: android.content.Context) =
+    ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+
 private fun missing(ctx: android.content.Context): List<String> {
     val out = mutableListOf<String>()
+    if (!hasLocation(ctx)) out.add("sijainti")
     if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECEIVE_SMS) != PackageManager.PERMISSION_GRANTED) out.add("tekstiviestit")
     if (!Settings.canDrawOverlays(ctx)) out.add("näytä muiden päällä")
     val pm = ctx.getSystemService(android.os.PowerManager::class.java)
@@ -321,6 +375,9 @@ private fun Setup() {
         Text("Tabletti ei koskaan soita hälytysääntä. Hälytysnumerot tulevat päällikön asetuksista.", color = C.TextDim, fontSize = 16.sp)
         Check("Tekstiviestien vastaanotto", ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECEIVE_SMS) == PackageManager.PERMISSION_GRANTED) {
             launcher.launch(Manifest.permission.RECEIVE_SMS)
+        }
+        Check("Sijainti (kartta ja automaattiset statukset)", hasLocation(ctx)) {
+            launcher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
         }
         Check("Näytä muiden sovellusten päällä", Settings.canDrawOverlays(ctx)) {
             ctx.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, pkg))
