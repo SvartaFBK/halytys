@@ -22,6 +22,22 @@ import kotlinx.coroutines.withContext
 /** Geokoodauksen tulos: piste ja onko se tarkka (oikea katu ja talonumero). */
 data class Place(val pos: LatLng, val exact: Boolean)
 
+/** Kunnat ja niiden taajamat/postitoimipaikat molemmilla kielillä. */
+private val AREAS = mapOf(
+    "raasepori" to listOf("raasepori", "raseborg", "tammisaari", "ekenäs", "karjaa", "karis", "pohja", "pojo", "mustio", "svartå",
+        "tenhola", "tenala", "snappertuna", "fiskari", "fiskars", "bromarv", "ekenäs skärgård"),
+    "inkoo" to listOf("inkoo", "ingå", "degerby"),
+    "lohja" to listOf("lohja", "lojo", "karjalohja", "karislojo", "sammatti", "nummi", "virkkala", "virkby"),
+    "siuntio" to listOf("siuntio", "sjundeå"),
+    "hanko" to listOf("hanko", "hangö"),
+)
+
+/** Osoitteen kunnan kaikki nimet; tuntematon kunta pelkällä omalla nimellään. */
+private fun areaNames(municipality: String): List<String> {
+    val m = municipality.lowercase().trim()
+    return AREAS.values.firstOrNull { m in it } ?: listOf(m)
+}
+
 private fun norm(t: String) = t.lowercase().replace(Regex("[^a-zåäö0-9]"), "")
 
 /**
@@ -43,7 +59,13 @@ suspend fun geocodePlace(ctx: Context, address: String): Place? = withContext(Di
     for (loc in listOf(java.util.Locale("fi", "FI"), java.util.Locale("sv", "FI"))) {
         for (q in queries) {
             val list = try { Geocoder(ctx, loc).getFromLocationName(q, 5) } catch (_: Exception) { null } ?: continue
-            val hit = list.firstOrNull { a -> a.thoroughfare?.let { norm(it) == streetName || norm(it).startsWith(streetName) || streetName.startsWith(norm(it)) } == true }
+            // Kadunnimen lisäksi kunnan pitää täsmätä (esim. "Salontie, Raasepori" ei saa osua Perniöön).
+            val names = rest.substringAfterLast(' ').takeIf { rest.isNotBlank() }?.let { areaNames(it) } ?: emptyList()
+            val hit = list.firstOrNull { a ->
+                val streetOk = a.thoroughfare?.let { norm(it) == streetName || norm(it).startsWith(streetName) || streetName.startsWith(norm(it)) } == true
+                val where = listOfNotNull(a.locality, a.subLocality, a.subAdminArea, a.getAddressLine(0)).joinToString(" ").lowercase()
+                streetOk && (names.isEmpty() || names.any { it in where })
+            }
             if (hit != null) {
                 val exact = hasHouseNumber(address) && !hit.subThoroughfare.isNullOrBlank()
                 return@withContext Place(LatLng(hit.latitude, hit.longitude), exact)
