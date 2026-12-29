@@ -35,6 +35,8 @@ class AutoStatus {
     private var fastSince: Long? = null
     private var fastFrom: Fix? = null
     private var farCount = 0
+    private var startedAtStation: Boolean? = null  // oliko auto asemalla hälytyksen tullessa
+    private var movedAfterDeparture = false        // onko auto liikkunut Matkalla-statuksen jälkeen
     private var stillSince: Long? = null
     private var askedForStop: Long? = null   // tähän pysähdykseen on jo kysytty
 
@@ -49,13 +51,16 @@ class AutoStatus {
         val stillFor = stillSince?.let { f.at - it } ?: 0L
         val fromStation = station?.let { distanceM(it.first, it.second, f.lat, f.lon) }
 
+        if (startedAtStation == null && fromStation != null) startedAtStation = fromStation < 150
         val dep = status["matkalla"]
+        if (dep != null && f.speed > 2.8f) movedAfterDeparture = true
         if (dep == null) {
             // Nopeus yli 10 km/h 4 s JA auto on oikeasti siirtynyt vähintään 10 m (ei pelkkää GPS-kohinaa).
             val from = fastFrom
             fastSince?.let { if (f.at - it >= 4_000 && from != null && distanceM(from.lat, from.lon, f.lat, f.lon) >= 10) return AutoAction.Set("matkalla", it) }
-            // Varalla: kaksi peräkkäistä tarkkaa pistettä yli 300 m asemalta.
-            farCount = if (fromStation != null && fromStation > 300) farCount + 1 else 0
+            // Varalla: auto lähti asemalta ja on nyt yli 300 m päässä (kaksi peräkkäistä tarkkaa pistettä).
+            // Jos auto oli hälytyksen tullessa jo muualla (esim. edellisellä keikalla), vain nopeus ratkaisee.
+            farCount = if (startedAtStation == true && fromStation != null && fromStation > 300) farCount + 1 else 0
             if (farCount >= 2) return AutoAction.Set("matkalla", f.at)
             return null
         }
@@ -64,7 +69,8 @@ class AutoStatus {
             val toTarget = target?.let { distanceM(it.first, it.second, f.lat, f.lon) }
             if (targetExact && toTarget != null && toTarget < 300 && stillFor >= 25_000) return AutoAction.Set("kohteessa", stop)
             val atStation = fromStation != null && fromStation < 150
-            if (!atStation && stillFor >= 60_000 && askedForStop != stop) {
+            // Kysytään vain, jos auto on oikeasti ajanut Matkalla-statuksen jälkeen (ei paikallaan seistessä).
+            if (!atStation && movedAfterDeparture && stillFor >= 60_000 && askedForStop != stop) {
                 askedForStop = stop
                 return AutoAction.AskArrived(stop)
             }

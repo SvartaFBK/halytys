@@ -61,4 +61,22 @@ class AutoStatusTest {
         assertNull(a.update(Fix(60.1700, 23.8600, 3f, 6_000), st, station, target, true))
         assertNull(a.update(Fix(60.17001, 23.86001, 3f, 11_000), st, station, target, true))
     }
+
+    @Test
+    fun standingElsewhereNoAutoDeparture() {
+        val a = AutoStatus()
+        val st = mutableMapOf<String, Long>()
+        // auto seisoo 2 km asemalta, kun hälytys tulee: ei Matkalla-statusta ennen kuin se lähtee liikkeelle
+        assertNull(a.update(Fix(60.1900, 23.8600, 0f, 0), st, station, target, true))
+        assertNull(a.update(Fix(60.1900, 23.8600, 0f, 5_000), st, station, target, true))
+        assertNull(a.update(Fix(60.1900, 23.8600, 0f, 70_000), st, station, target, true))
+    }
+
+    @Test
+    fun noArrivalQuestionWithoutDriving() {
+        val a = AutoStatus()
+        val st = mutableMapOf("matkalla" to 0L)
+        assertNull(a.update(Fix(60.1900, 23.8600, 0f, 0), st, station, target, false))
+        assertNull(a.update(Fix(60.1900, 23.8600, 0f, 70_000), st, station, target, false))
+    }
 }

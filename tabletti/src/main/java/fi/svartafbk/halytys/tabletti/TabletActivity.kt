@@ -163,7 +163,8 @@ private fun Main() {
     fun autoSet(key: String, at: Long) {
         val a = alarm ?: return
         if (st.containsKey(key) || !sent.add(key)) return
-        Repo.setStatus(a.id, key, at); AutoFlags.mark(a.id, key, true)
+        // Status ei voi olla ennen hälytystä.
+        Repo.setStatus(a.id, key, maxOf(at, a.startMillis)); AutoFlags.mark(a.id, key, true)
     }
     LaunchedEffect(fix) {
         val f = fix ?: return@LaunchedEffect
