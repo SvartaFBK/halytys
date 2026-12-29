@@ -336,17 +336,20 @@ private fun Main() {
                             color = Color.Black, fontSize = 14.sp, fontWeight = FontWeight.Bold,
                             modifier = Modifier.align(Alignment.BottomStart).padding(6.dp).background(C.Yellow, RoundedCornerShape(6.dp)).padding(6.dp),
                         )
-                        if (alarm != null && !bigMap) Box(
-                            Modifier.align(Alignment.TopEnd).padding(6.dp).background(C.Grey, RoundedCornerShape(8.dp))
-                                .clickable { bigMap = true }.padding(horizontal = 12.dp, vertical = 8.dp)
-                        ) { Text("Suurenna", color = Color.White, fontWeight = FontWeight.Bold) }
                     }
                     val nav = alarm?.let { navigationAddress(it.address, settings.defaultMunicipality) } ?: ""
-                    if (nav.isNotBlank()) Box(
-                        Modifier.fillMaxWidth().background(C.Green, RoundedCornerShape(10.dp)).clickable {
-                            ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=" + Uri.encode(nav))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                        }.padding(16.dp), contentAlignment = Alignment.Center,
-                    ) { Text("Navigoi: $nav", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold) }
+                    // Navigoi ja Suurenna alareunassa vierekkäin, ettei mikään peitä karttaa tai tekstiä.
+                    if (alarm != null) Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (nav.isNotBlank()) Box(
+                            Modifier.weight(1f).fillMaxHeight().background(C.Green, RoundedCornerShape(10.dp)).clickable {
+                                ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=" + Uri.encode(nav))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                            }.padding(14.dp), contentAlignment = Alignment.Center,
+                        ) { Text("Navigoi: $nav", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold) }
+                        Box(
+                            Modifier.fillMaxHeight().background(C.Grey, RoundedCornerShape(10.dp)).clickable { bigMap = !bigMap }.padding(horizontal = 16.dp, vertical = 14.dp),
+                            contentAlignment = Alignment.Center,
+                        ) { Text(if (bigMap) "Pienennä" else "Suurenna", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold) }
+                    }
                 }
             }
         }
