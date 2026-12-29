@@ -50,7 +50,7 @@ fun rememberLocation(ctx: Context, enabled: Boolean): State<Fix?> {
 }
 
 @Composable
-fun TabletMap(target: LatLng?, me: Fix?, locationOn: Boolean, modifier: Modifier = Modifier) {
+fun TabletMap(target: LatLng?, me: Fix?, locationOn: Boolean, modifier: Modifier = Modifier, exact: Boolean = true) {
     val cam = rememberCameraPositionState()
     val mePos = me?.let { LatLng(it.lat, it.lon) }
     // Rajaus: kohde ja auto samaan kuvaan; muuten se, kumpi on tiedossa.
@@ -71,6 +71,14 @@ fun TabletMap(target: LatLng?, me: Fix?, locationOn: Boolean, modifier: Modifier
         properties = MapProperties(isMyLocationEnabled = locationOn, mapType = MapType.NORMAL),
         uiSettings = MapUiSettings(zoomControlsEnabled = true, myLocationButtonEnabled = locationOn, mapToolbarEnabled = false),
     ) {
-        target?.let { Marker(state = MarkerState(it), title = "Kohde") }
+        // Epätarkka osoite keltaisella merkillä, ettei se johda harhaan.
+        target?.let {
+            Marker(
+                state = MarkerState(it), title = if (exact) "Kohde" else "Kohde (epätarkka)",
+                icon = com.google.android.gms.maps.model.BitmapDescriptorFactory.defaultMarker(
+                    if (exact) com.google.android.gms.maps.model.BitmapDescriptorFactory.HUE_RED else com.google.android.gms.maps.model.BitmapDescriptorFactory.HUE_YELLOW
+                ),
+            )
+        }
     }
 }
