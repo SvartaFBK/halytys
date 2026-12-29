@@ -187,6 +187,14 @@ private fun Main() {
         askStop = null
     }
     var bigMap by remember { mutableStateOf(false) }
+    // Arvioitu ajoaika suurennetussa kartassa (vain tarkalla osoitteella), haetaan avattaessa ja enintään minuutin välein.
+    var eta by remember(alarm?.id) { mutableStateOf<Eta?>(null) }
+    LaunchedEffect(bigMap, targetExact, fix != null) {
+        val f = fix; val t = target
+        if (!bigMap || !targetExact || f == null || t == null) return@LaunchedEffect
+        if (eta != null && System.currentTimeMillis() - eta!!.at < 60_000) return@LaunchedEffect
+        fetchEta(ctx, com.google.android.gms.maps.model.LatLng(f.lat, f.lon), t)?.let { eta = it }
+    }
 
     Column(Modifier.fillMaxSize().padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         // Yläpalkki
@@ -214,10 +222,14 @@ private fun Main() {
             // Suurennettu kartta tulee vasemman puolen tilalle; statukset jäävät oikealle näkyviin.
             if (bigMap && alarm != null) Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(12.dp))) {
                 TabletMap(target, fix, locationOn, exact = targetExact)
-                Box(
-                    Modifier.align(Alignment.TopEnd).padding(10.dp).background(C.Red, RoundedCornerShape(10.dp))
-                        .clickable { bigMap = false }.padding(horizontal = 18.dp, vertical = 12.dp)
-                ) { Text("Pienennä kartta", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold) }
+                eta?.let { e ->
+                    val mins = ((e.seconds + 59) / 60).toInt()
+                    Text(
+                        "Arvioitu ajoaika $mins min · ${"%.1f".format(e.meters / 1000.0)} km · perillä noin ${formatClock(e.at + e.seconds * 1000).take(5)}",
+                        color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.align(Alignment.TopCenter).padding(10.dp).background(Color(0xDD111214), RoundedCornerShape(10.dp)).padding(horizontal = 16.dp, vertical = 10.dp),
+                    )
+                }
                 if (!targetExact && !isManual(alarm)) Text(
                     if (target == null) "Osoitetta ei löytynyt kartalta" else "Epätarkka osoite – merkki näyttää vain tien tai alueen",
                     color = Color.Black, fontSize = 15.sp, fontWeight = FontWeight.Bold,
