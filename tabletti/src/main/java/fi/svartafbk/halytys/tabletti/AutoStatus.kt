@@ -57,9 +57,9 @@ class AutoStatus {
         if (dep == null) {
             // Nopeus yli 10 km/h 4 s JA auto on oikeasti siirtynyt vähintään 10 m (ei pelkkää GPS-kohinaa).
             val from = fastFrom
-            // Asemalta lähdettäessä vähennetään 5 s: hallista ulos ajaessa GPS ei vielä näe liikettä.
+            // Asemalta lähdettäessä vähennetään 20 s (videolta mitattu): hallista ulos ajaessa GPS ei vielä näe liikettä.
             fastSince?.let { if (f.at - it >= 4_000 && from != null && distanceM(from.lat, from.lon, f.lat, f.lon) >= 10)
-                return AutoAction.Set("matkalla", if (startedAtStation == true) it - 5_000 else it) }
+                return AutoAction.Set("matkalla", if (startedAtStation == true) it - 20_000 else it) }
             // Varalla: auto lähti asemalta ja on nyt yli 300 m päässä (kaksi peräkkäistä tarkkaa pistettä).
             // Jos auto oli hälytyksen tullessa jo muualla (esim. edellisellä keikalla), vain nopeus ratkaisee.
             farCount = if (startedAtStation == true && fromStation != null && fromStation > 300) farCount + 1 else 0
