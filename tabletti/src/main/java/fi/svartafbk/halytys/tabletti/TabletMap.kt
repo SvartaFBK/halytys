@@ -73,8 +73,10 @@ fun TabletMap(target: LatLng?, me: Fix?, locationOn: Boolean, modifier: Modifier
     ) {
         // Epätarkka osoite keltaisella merkillä, ettei se johda harhaan.
         target?.let {
+            // Merkin tila muistetaan, ettei se luoda uudelleen joka sekunti (merkki saattoi kadota).
+            val ms = remember(it) { MarkerState(it) }
             Marker(
-                state = MarkerState(it), title = if (exact) "Kohde" else "Kohde (epätarkka)",
+                state = ms, title = if (exact) "Kohde" else "Kohde (epätarkka)",
                 icon = com.google.android.gms.maps.model.BitmapDescriptorFactory.defaultMarker(
                     if (exact) com.google.android.gms.maps.model.BitmapDescriptorFactory.HUE_RED else com.google.android.gms.maps.model.BitmapDescriptorFactory.HUE_YELLOW
                 ),
