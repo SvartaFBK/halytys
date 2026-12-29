@@ -139,23 +139,50 @@ private fun Main() {
     val locationOn = remember(locTick) { hasLocation(ctx) }
     val fix by rememberLocation(ctx, locationOn && alarm != null)
     var target by remember { mutableStateOf<com.google.android.gms.maps.model.LatLng?>(null) }
+    var targetExact by remember { mutableStateOf(false) }
     var geocoded by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { TabletStation.ensure(ctx) }
     LaunchedEffect(alarm?.id) {
-        target = null; geocoded = false
+        target = null; geocoded = false; targetExact = false
         if (alarm != null && !isManual(alarm)) {
-            target = geocode(ctx, navigationAddress(alarm.address, settings.defaultMunicipality))
+            val nav = navigationAddress(alarm.address, settings.defaultMunicipality)
+            target = geocode(ctx, nav)
+            targetExact = target != null && hasHouseNumber(nav)
         }
         geocoded = true
     }
+    var autoKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
+    DisposableEffect(alarm?.id) {
+        val r = alarm?.let { AutoFlags.listen(it.id) { k -> autoKeys = k } }
+        if (alarm == null) autoKeys = emptySet()
+        onDispose { r?.remove() }
+    }
     val auto = remember(alarm?.id) { AutoStatus() }
     val sent = remember(alarm?.id) { mutableSetOf<String>() }
+    var askStop by remember(alarm?.id) { mutableStateOf<Long?>(null) }
+    fun autoSet(key: String, at: Long) {
+        val a = alarm ?: return
+        if (st.containsKey(key) || !sent.add(key)) return
+        Repo.setStatus(a.id, key, at); AutoFlags.mark(a.id, key, true)
+    }
     LaunchedEffect(fix) {
         val f = fix ?: return@LaunchedEffect
         if (alarm == null || ended || st.containsKey("vapaa")) return@LaunchedEffect
         // Automatiikka toimii vain 4 tunnin ajan hälytyksestä.
         if (f.at - alarm.startMillis > 4 * 3600_000L) return@LaunchedEffect
-        val key = auto.update(f, st, target?.let { it.latitude to it.longitude })
-        if (key != null && !st.containsKey(key) && sent.add(key)) Repo.setStatus(alarm.id, key, f.at)
+        if (askStop != null && f.speed > 1.5f) askStop = null // auto lähti liikkeelle: kysymys pois
+        when (val act = auto.update(f, st, TabletStation.get(ctx), target?.let { it.latitude to it.longitude }, targetExact)) {
+            is AutoAction.Set -> autoSet(act.key, act.at)
+            is AutoAction.AskArrived -> askStop = act.stopAt
+            null -> {}
+        }
+    }
+    // "Kohteessa?" -kysymys: 60 s alaslaskenta, sitten kuitataan automaattisesti pysähtymishetkeen.
+    LaunchedEffect(askStop) {
+        val stop = askStop ?: return@LaunchedEffect
+        kotlinx.coroutines.delay(60_000)
+        if (askStop == stop && !st.containsKey("kohteessa")) autoSet("kohteessa", stop)
+        askStop = null
     }
     var bigMap by remember { mutableStateOf(false) }
 
@@ -264,12 +291,12 @@ private fun Main() {
                                 Modifier.weight(1f).height(86.dp)
                                     .background(if (at != null) C.Green else C.Card, RoundedCornerShape(12.dp))
                                     .border(2.dp, if (at != null) C.Green else C.Grey, RoundedCornerShape(12.dp))
-                                    .clickable(enabled = alarm != null && at == null) { alarm?.let { Repo.setStatus(it.id, key, System.currentTimeMillis()) } }
+                                    .clickable(enabled = alarm != null && at == null) { alarm?.let { Repo.setStatus(it.id, key, System.currentTimeMillis()); AutoFlags.mark(it.id, key, false) } }
                                     .padding(10.dp),
                                 verticalArrangement = Arrangement.Center,
                             ) {
                                 Text(label, color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Black)
-                                Text(at?.let { formatClock(it) } ?: "–", color = if (at != null) Color.White else C.TextDim, fontSize = 18.sp)
+                                Text(at?.let { formatClock(it) + if (key in autoKeys) " (auto)" else "" } ?: "–", color = if (at != null) Color.White else C.TextDim, fontSize = 18.sp)
                             }
                         }
                     }
@@ -277,7 +304,7 @@ private fun Main() {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     SmallBtn("Kumoa", C.Grey, modifier = Modifier.weight(1f)) {
                         val last = st.maxByOrNull { it.value }?.key
-                        if (alarm != null && last != null) Repo.setStatus(alarm.id, last, null)
+                        if (alarm != null && last != null) { Repo.setStatus(alarm.id, last, null); AutoFlags.mark(alarm.id, last, false) }
                     }
                     SmallBtn("Tyhjennä", C.Grey, modifier = Modifier.weight(1f)) { if (alarm != null && st.isNotEmpty()) confirm = "tyhjenna" }
                 }
@@ -287,10 +314,11 @@ private fun Main() {
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(10.dp))) {
-                        if (alarm != null || locationOn) TabletMap(target, fix, locationOn)
+                        if (alarm != null || locationOn) TabletMap(target, fix, locationOn, exact = targetExact)
                         else Text("Kartta näkyy hälytyksen aikana.", color = C.TextDim, fontSize = 15.sp, modifier = Modifier.align(Alignment.Center))
-                        if (alarm != null && geocoded && target == null && !isManual(alarm)) Text(
-                            "Osoitetta ei löytynyt kartalta – käytä Navigoi-nappia",
+                        if (alarm != null && geocoded && !targetExact && !isManual(alarm)) Text(
+                            if (target == null) "Osoitetta ei löytynyt kartalta – käytä Navigoi-nappia"
+                            else "Epätarkka osoite – merkki näyttää vain tien tai alueen",
                             color = Color.Black, fontSize = 14.sp, fontWeight = FontWeight.Bold,
                             modifier = Modifier.align(Alignment.TopCenter).padding(6.dp).background(C.Yellow, RoundedCornerShape(6.dp)).padding(6.dp),
                         )
@@ -312,13 +340,28 @@ private fun Main() {
 
     if (bigMap && alarm != null) {
         Box(Modifier.fillMaxSize().background(C.Bg)) {
-            TabletMap(target, fix, locationOn)
+            TabletMap(target, fix, locationOn, exact = targetExact)
             Box(
                 Modifier.align(Alignment.TopEnd).padding(16.dp).background(C.Red, RoundedCornerShape(10.dp))
                     .clickable { bigMap = false }.padding(horizontal = 20.dp, vertical = 12.dp)
             ) { Text("Sulje kartta", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold) }
         }
         androidx.activity.compose.BackHandler { bigMap = false }
+    }
+
+    askStop?.let { stop ->
+        val left = (60 - (now - stop - 60_000) / 1000).coerceIn(0, 60)
+        Box(Modifier.fillMaxSize().background(Color(0x99000000)), contentAlignment = Alignment.Center) {
+            Column(Modifier.background(C.Card, RoundedCornerShape(14.dp)).padding(28.dp), verticalArrangement = Arrangement.spacedBy(16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("Kohteessa?", color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Black)
+                Text("Auto on pysähtynyt klo ${formatClock(stop)}. Kuitataan automaattisesti $left s kuluttua.", color = C.TextDim, fontSize = 18.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    SmallBtn("Kohteessa", C.Green) { autoSet("kohteessa", stop); askStop = null }
+                    SmallBtn("Peruuta", C.Grey) { askStop = null }
+                }
+            }
+        }
     }
 
     confirm?.let { what ->
@@ -387,6 +430,24 @@ private fun Setup() {
             try { ctx.startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, pkg)) }
             catch (_: Exception) { ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg)) }
         }
+        val stn = TabletStation.get(ctx)
+        val src = TabletStation.source(ctx)
+        Text(
+            "Asema: " + when {
+                stn == null -> "sijaintia ei vielä tiedossa"
+                src == "paikka" -> "tallennettu paikan päällä"
+                else -> "osoitteesta ${TabletStation.ADDRESS}"
+            }, color = Color.White, fontSize = 17.sp,
+        )
+        Box(
+            Modifier.background(if (hasLocation(ctx)) C.Grey else C.Card, RoundedCornerShape(10.dp)).clickable(enabled = hasLocation(ctx)) {
+                @android.annotation.SuppressLint("MissingPermission")
+                fun go() = com.google.android.gms.location.LocationServices.getFusedLocationProviderClient(ctx)
+                    .getCurrentLocation(com.google.android.gms.location.Priority.PRIORITY_HIGH_ACCURACY, null)
+                    .addOnSuccessListener { l -> if (l != null) { TabletStation.save(ctx, l.latitude, l.longitude, "paikka"); tick++ } }
+                try { go() } catch (_: Exception) {}
+            }.padding(horizontal = 18.dp, vertical = 12.dp)
+        ) { Text("Tallenna nykyinen sijainti asemaksi (auto asemalla)", color = Color.White, fontWeight = FontWeight.Bold) }
         Text("Versio ${fi.svartafbk.halytys.BuildConfig.VERSION_NAME}", color = C.TextDim, fontSize = 14.sp)
     }
 }
