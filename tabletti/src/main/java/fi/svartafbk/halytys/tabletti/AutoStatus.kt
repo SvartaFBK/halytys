@@ -1,7 +1,10 @@
 package fi.svartafbk.halytys.tabletti
 
-/** Sijaintipiste: leveys, pituus, nopeus m/s, aika ms. */
-data class Fix(val lat: Double, val lon: Double, val speed: Float, val at: Long)
+/** Sijaintipiste: leveys, pituus, nopeus m/s, aika ms, tarkkuus m. */
+data class Fix(val lat: Double, val lon: Double, val speed: Float, val at: Long, val acc: Float = 5f)
+
+/** Epätarkempia pisteitä ei käytetä päätöksiin (esim. hallissa sijainti hyppii). */
+const val MAX_ACC_M = 25f
 
 fun distanceM(aLat: Double, aLon: Double, bLat: Double, bLon: Double): Double {
     val r = 6371000.0
@@ -30,6 +33,8 @@ sealed class AutoAction {
  */
 class AutoStatus {
     private var fastSince: Long? = null
+    private var fastFrom: Fix? = null
+    private var farCount = 0
     private var stillSince: Long? = null
     private var askedForStop: Long? = null   // tähän pysähdykseen on jo kysytty
 
@@ -37,7 +42,8 @@ class AutoStatus {
         f: Fix, status: Map<String, Long>,
         station: Pair<Double, Double>?, target: Pair<Double, Double>?, targetExact: Boolean,
     ): AutoAction? {
-        fastSince = if (f.speed > 2.8f) (fastSince ?: f.at) else null
+        if (f.acc > MAX_ACC_M) return null // hyppivä sijainti: ei päätöksiä
+        if (f.speed > 2.8f) { if (fastSince == null) { fastSince = f.at; fastFrom = f } } else { fastSince = null; fastFrom = null }
         val still = f.speed < 1.5f
         if (!still) { stillSince = null; askedForStop = null } else if (stillSince == null) stillSince = f.at
         val stillFor = stillSince?.let { f.at - it } ?: 0L
@@ -45,8 +51,12 @@ class AutoStatus {
 
         val dep = status["matkalla"]
         if (dep == null) {
-            fastSince?.let { if (f.at - it >= 4_000) return AutoAction.Set("matkalla", it) }
-            if (fromStation != null && fromStation > 300) return AutoAction.Set("matkalla", f.at)
+            // Nopeus yli 10 km/h 4 s JA auto on oikeasti siirtynyt vähintään 10 m (ei pelkkää GPS-kohinaa).
+            val from = fastFrom
+            fastSince?.let { if (f.at - it >= 4_000 && from != null && distanceM(from.lat, from.lon, f.lat, f.lon) >= 10) return AutoAction.Set("matkalla", it) }
+            // Varalla: kaksi peräkkäistä tarkkaa pistettä yli 300 m asemalta.
+            farCount = if (fromStation != null && fromStation > 300) farCount + 1 else 0
+            if (farCount >= 2) return AutoAction.Set("matkalla", f.at)
             return null
         }
         val stop = stillSince
