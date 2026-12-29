@@ -209,6 +209,19 @@ private fun Main() {
         androidx.activity.compose.BackHandler(enabled = showSetup) { showSetup = false }
         if (showSetup) { Setup(); return@Column }
         Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            // Suurennettu kartta tulee vasemman puolen tilalle; statukset jäävät oikealle näkyviin.
+            if (bigMap && alarm != null) Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(12.dp))) {
+                TabletMap(target, fix, locationOn, exact = targetExact)
+                Box(
+                    Modifier.align(Alignment.TopEnd).padding(10.dp).background(C.Red, RoundedCornerShape(10.dp))
+                        .clickable { bigMap = false }.padding(horizontal = 18.dp, vertical = 12.dp)
+                ) { Text("Pienennä kartta", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold) }
+                if (!targetExact && !isManual(alarm)) Text(
+                    if (target == null) "Osoitetta ei löytynyt kartalta" else "Epätarkka osoite – merkki näyttää vain tien tai alueen",
+                    color = Color.Black, fontSize = 15.sp, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.align(Alignment.BottomStart).padding(10.dp).background(C.Yellow, RoundedCornerShape(6.dp)).padding(8.dp),
+                )
+            } else
             // Vasen puoli
             Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (alarm == null) {
@@ -314,15 +327,16 @@ private fun Main() {
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(10.dp))) {
-                        if (alarm != null || locationOn) TabletMap(target, fix, locationOn, exact = targetExact)
+                        if (bigMap && alarm != null) Text("Kartta suurennettuna vasemmalla.", color = C.TextDim, fontSize = 15.sp, modifier = Modifier.align(Alignment.Center))
+                        else if (alarm != null || locationOn) TabletMap(target, fix, locationOn, exact = targetExact)
                         else Text("Kartta näkyy hälytyksen aikana.", color = C.TextDim, fontSize = 15.sp, modifier = Modifier.align(Alignment.Center))
-                        if (alarm != null && geocoded && !targetExact && !isManual(alarm)) Text(
+                        if (!bigMap && alarm != null && geocoded && !targetExact && !isManual(alarm)) Text(
                             if (target == null) "Osoitetta ei löytynyt kartalta – käytä Navigoi-nappia"
                             else "Epätarkka osoite – merkki näyttää vain tien tai alueen",
                             color = Color.Black, fontSize = 14.sp, fontWeight = FontWeight.Bold,
-                            modifier = Modifier.align(Alignment.TopCenter).padding(6.dp).background(C.Yellow, RoundedCornerShape(6.dp)).padding(6.dp),
+                            modifier = Modifier.align(Alignment.BottomStart).padding(6.dp).background(C.Yellow, RoundedCornerShape(6.dp)).padding(6.dp),
                         )
-                        if (alarm != null) Box(
+                        if (alarm != null && !bigMap) Box(
                             Modifier.align(Alignment.TopEnd).padding(6.dp).background(C.Grey, RoundedCornerShape(8.dp))
                                 .clickable { bigMap = true }.padding(horizontal = 12.dp, vertical = 8.dp)
                         ) { Text("Suurenna", color = Color.White, fontWeight = FontWeight.Bold) }
@@ -338,16 +352,7 @@ private fun Main() {
         }
     }
 
-    if (bigMap && alarm != null) {
-        Box(Modifier.fillMaxSize().background(C.Bg)) {
-            TabletMap(target, fix, locationOn, exact = targetExact)
-            Box(
-                Modifier.align(Alignment.TopEnd).padding(16.dp).background(C.Red, RoundedCornerShape(10.dp))
-                    .clickable { bigMap = false }.padding(horizontal = 20.dp, vertical = 12.dp)
-            ) { Text("Sulje kartta", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold) }
-        }
-        androidx.activity.compose.BackHandler { bigMap = false }
-    }
+    androidx.activity.compose.BackHandler(enabled = bigMap) { bigMap = false }
 
     askStop?.let { stop ->
         val left = (60 - (now - stop - 60_000) / 1000).coerceIn(0, 60)
