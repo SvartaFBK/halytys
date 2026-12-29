@@ -19,14 +19,46 @@ import com.google.maps.android.compose.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** Osoite kartan pisteeksi tabletissa itsessään (Androidin Geocoder). Palvelimelle ei lähetetä mitään. */
+/** Geokoodauksen tulos: piste ja onko se tarkka (oikea katu ja talonumero). */
+data class Place(val pos: LatLng, val exact: Boolean)
+
+private fun norm(t: String) = t.lowercase().replace(Regex("[^a-zåäö0-9]"), "")
+
+/**
+ * Osoite kartan pisteeksi tabletissa itsessään (Androidin Geocoder). Palvelimelle ei lähetetä mitään.
+ * Hyväksytään vain tulos, jonka kadunnimi täsmää: pelkkä kunnan keskusta ei kelpaa, ettei merkki johda harhaan.
+ */
+@Suppress("DEPRECATION")
+suspend fun geocodePlace(ctx: Context, address: String): Place? = withContext(Dispatchers.IO) {
+    if (address.isBlank() || !Geocoder.isPresent()) return@withContext null
+    val streetPart = address.substringBefore(',').trim()
+    val streetName = norm(streetPart.replace(Regex("\\s*\\d.*$"), ""))
+    val rest = address.substringAfter(',', "").trim()
+    val queries = linkedSetOf(address)
+    // Raasepori/Raseborg ja Mustio/Svartå: kokeillaan myös toisella kielellä.
+    listOf("Raasepori" to "Raseborg", "Mustio" to "Svartå", "Tammisaari" to "Ekenäs", "Karjaa" to "Karis").forEach { (fi, sv) ->
+        if (rest.contains(fi, true)) queries.add(address.replace(fi, sv, true))
+        if (rest.contains(sv, true)) queries.add(address.replace(sv, fi, true))
+    }
+    for (loc in listOf(java.util.Locale("fi", "FI"), java.util.Locale("sv", "FI"))) {
+        for (q in queries) {
+            val list = try { Geocoder(ctx, loc).getFromLocationName(q, 5) } catch (_: Exception) { null } ?: continue
+            val hit = list.firstOrNull { a -> a.thoroughfare?.let { norm(it) == streetName || norm(it).startsWith(streetName) || streetName.startsWith(norm(it)) } == true }
+            if (hit != null) {
+                val exact = hasHouseNumber(address) && !hit.subThoroughfare.isNullOrBlank()
+                return@withContext Place(LatLng(hit.latitude, hit.longitude), exact)
+            }
+        }
+    }
+    null
+}
+
+/** Aseman osoitteen kaltainen yksinkertainen haku (ensimmäinen tulos). */
 @Suppress("DEPRECATION")
 suspend fun geocode(ctx: Context, address: String): LatLng? = withContext(Dispatchers.IO) {
     if (address.isBlank() || !Geocoder.isPresent()) return@withContext null
-    try {
-        Geocoder(ctx, java.util.Locale("fi", "FI")).getFromLocationName(address, 1)
-            ?.firstOrNull()?.let { LatLng(it.latitude, it.longitude) }
-    } catch (_: Exception) { null }
+    try { Geocoder(ctx, java.util.Locale("fi", "FI")).getFromLocationName(address, 1)?.firstOrNull()?.let { LatLng(it.latitude, it.longitude) } }
+    catch (_: Exception) { null }
 }
 
 /** Sijainti noin 2 s välein, kun lupa on annettu. */
