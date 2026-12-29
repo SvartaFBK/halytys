@@ -18,7 +18,7 @@ class AutoStatusTest {
         assertNull(a.update(Fix(60.1701, 23.8601, 2f, 0), st, station, target, true))
         // yli 10 km/h 4 s
         assertNull(a.update(Fix(60.1702, 23.8602, 3.5f, 10_000), st, station, target, true))
-        assertEquals(AutoAction.Set("matkalla", 10_000), a.update(Fix(60.1703, 23.8603, 4f, 14_000), st, station, target, true))
+        assertEquals(AutoAction.Set("matkalla", 5_000), a.update(Fix(60.1703, 23.8603, 4f, 14_000), st, station, target, true)) // asemalta: -5 s
     }
 
     @Test
