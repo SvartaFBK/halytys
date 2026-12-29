@@ -146,8 +146,9 @@ private fun Main() {
         target = null; geocoded = false; targetExact = false
         if (alarm != null && !isManual(alarm)) {
             val nav = navigationAddress(alarm.address, settings.defaultMunicipality)
-            target = geocode(ctx, nav)
-            targetExact = target != null && hasHouseNumber(nav)
+            val place = geocodePlace(ctx, nav)
+            target = place?.pos
+            targetExact = place?.exact == true
         }
         geocoded = true
     }
