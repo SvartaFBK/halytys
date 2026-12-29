@@ -337,6 +337,13 @@ private fun Main() {
                             modifier = Modifier.align(Alignment.BottomStart).padding(6.dp).background(C.Yellow, RoundedCornerShape(6.dp)).padding(6.dp),
                         )
                     }
+                    // GPS-tila testauksen avuksi: tarkkuus ja nopeus. Yli 25 m tarkkuudella automatiikka ei tee päätöksiä.
+                    fix?.let { f ->
+                        Text(
+                            "GPS ±${f.acc.toInt()} m · ${(f.speed * 3.6f).toInt()} km/h" + if (f.acc > MAX_ACC_M) " · epätarkka, automatiikka odottaa" else "",
+                            color = if (f.acc > MAX_ACC_M) C.Yellow else C.TextDim, fontSize = 13.sp,
+                        )
+                    }
                     val nav = alarm?.let { navigationAddress(it.address, settings.defaultMunicipality) } ?: ""
                     // Navigoi ja Suurenna alareunassa vierekkäin, ettei mikään peitä karttaa tai tekstiä.
                     if (alarm != null) Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

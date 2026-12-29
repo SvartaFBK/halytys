@@ -49,4 +49,16 @@ class AutoStatusTest {
         assertTrue(hasHouseNumber("Koivukummuntie 1, Raasepori"))
         assertFalse(hasHouseNumber("Eteläinen Salontie, Raasepori"))
     }
+
+    @Test
+    fun noisyIndoorIgnored() {
+        val a = AutoStatus()
+        val st = mutableMapOf<String, Long>()
+        // hallissa: epätarkka piste hyppää ja näyttää nopeutta
+        assertNull(a.update(Fix(60.1700, 23.8600, 4f, 0, acc = 60f), st, station, target, true))
+        assertNull(a.update(Fix(60.1710, 23.8620, 5f, 5_000, acc = 80f), st, station, target, true))
+        // tarkka piste mutta paikallaan nopeus-kohinasta huolimatta (ei siirtymää)
+        assertNull(a.update(Fix(60.1700, 23.8600, 3f, 6_000), st, station, target, true))
+        assertNull(a.update(Fix(60.17001, 23.86001, 3f, 11_000), st, station, target, true))
+    }
 }

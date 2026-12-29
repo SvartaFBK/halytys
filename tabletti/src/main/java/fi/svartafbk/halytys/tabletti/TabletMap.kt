@@ -39,7 +39,7 @@ fun rememberLocation(ctx: Context, enabled: Boolean): State<Fix?> {
         val client = LocationServices.getFusedLocationProviderClient(ctx)
         val cb = object : LocationCallback() {
             override fun onLocationResult(r: LocationResult) {
-                r.lastLocation?.let { state.value = Fix(it.latitude, it.longitude, if (it.hasSpeed()) it.speed else 0f, System.currentTimeMillis()) }
+                r.lastLocation?.let { state.value = Fix(it.latitude, it.longitude, if (it.hasSpeed()) it.speed else 0f, System.currentTimeMillis(), if (it.hasAccuracy()) it.accuracy else 999f) }
             }
         }
         val req = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 2000).setMinUpdateIntervalMillis(1000).build()
