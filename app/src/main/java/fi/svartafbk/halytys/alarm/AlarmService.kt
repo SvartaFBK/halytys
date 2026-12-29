@@ -38,6 +38,31 @@ class AlarmService : Service() {
         const val CHANNEL_QUIET = "halytys_tausta"
         private const val NOTIF_ID = 112
 
+        /** Onko hälytyspalvelu käynnissä (ilmoitus näkyvissä). */
+        @Volatile var running = false
+
+        /**
+         * Kun hälytysruutu on jo näkyvissä, ilmoitus vaihdetaan hiljaiselle kanavalle,
+         * jotta "HÄLYTYS – Avaa ja vastaa" -palkki ei jää ruudun päälle.
+         */
+        fun quiet(ctx: Context) {
+            if (!running) return
+            ensureChannel(ctx)
+            val open = Intent(ctx, AlarmActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            val pi = PendingIntent.getActivity(ctx, 0, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            val n = NotificationCompat.Builder(ctx, CHANNEL_QUIET)
+                .setSmallIcon(R.drawable.ic_notif)
+                .setContentTitle("HÄLYTYS")
+                .setContentText("Hälytys käynnissä")
+                .setCategory(NotificationCompat.CATEGORY_ALARM)
+                .setContentIntent(pi)
+                .setOngoing(true)
+                .setSilent(true)
+                .build()
+            try { ctx.getSystemService(NotificationManager::class.java).notify(NOTIF_ID, n) } catch (_: Exception) {}
+        }
+
         fun stop(ctx: Context) {
             ctx.stopService(Intent(ctx, AlarmService::class.java))
         }
@@ -97,6 +122,7 @@ class AlarmService : Service() {
         b.setPriority(NotificationCompat.PRIORITY_MAX).setFullScreenIntent(pi, true)
         val notif = b.build()
         startForeground(NOTIF_ID, notif)
+        running = true
 
         val pm = getSystemService(PowerManager::class.java)
         wakeLock?.let { if (it.isHeld) it.release() }
@@ -177,6 +203,7 @@ class AlarmService : Service() {
     }
 
     override fun onDestroy() {
+        running = false
         stopSound()
         wakeLock?.let { if (it.isHeld) it.release() }
         if (Build.VERSION.SDK_INT >= 24) stopForeground(STOP_FOREGROUND_REMOVE) else @Suppress("DEPRECATION") stopForeground(true)

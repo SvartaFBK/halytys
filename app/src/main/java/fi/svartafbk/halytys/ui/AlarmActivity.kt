@@ -52,6 +52,12 @@ import kotlinx.coroutines.launch
 
 /** Ensimmäinen ruutu: kolme vastausnappia ja 5 sekunnin pitopainallus hiljentämiseen. */
 class AlarmActivity : ComponentActivity() {
+    override fun onResume() {
+        super.onResume()
+        // Ruutu on näkyvissä: varailmoitus hiljaiselle kanavalle, ettei palkki peitä ruutua.
+        fi.svartafbk.halytys.alarm.AlarmService.quiet(this)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (Build.VERSION.SDK_INT >= 27) {
