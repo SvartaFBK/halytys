@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
     # Johtajan näytön muutokset eivät julkaise jäsenten sovellusta.
-    paths-ignore: ["johtaja/**", "tabletti/**", ".github/workflows/johtaja.yml", ".github/workflows/tabletti.yml", ".github/workflows/build.yml", "settings.gradle.kts"]
+    paths-ignore: ["johtaja/**", "tabletti/**", ".github/workflows/johtaja.yml", ".github/workflows/tabletti.yml", ".github/workflows/build.yml", "settings.gradle.kts", "docs/**"]
   workflow_dispatch:
 
 permissions:

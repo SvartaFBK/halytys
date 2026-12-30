@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Hälytys">
+<meta name="theme-color" content="#111214">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.json">
+<title>Svartå FBK – hälytys</title>
+<!--
+  Svartå FBK – hälytyssovelluksen iPhone-sivu.
+  Sivu ei koskaan näe hälytyksen sisältöä (tehtävä, osoite, yksiköt): ne luetaan HÄKE:n tekstiviestistä.
+  Palvelimelta tulevat vain hälytyksen tunniste (HÄKE-aika), vastaukset, auton statusten kellonajat,
+  jäsenlista (kutsumanimet ja pätevyydet) ja asetukset – samat kuin Android-sovelluksessa.
+-->
+<style>
+  :root {
+    --red:#D0202A; --green:#2E9E44; --yellow:#F2C200; --black:#1B1B1B; --bg:#111214;
+    --card:#23252A; --grey:#3A3D44; --dim:#A8ABB2;
+  }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { margin:0; background:var(--bg); color:#fff; font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif; }
+  body { padding:calc(env(safe-area-inset-top) + 10px) 14px calc(env(safe-area-inset-bottom) + 14px); min-height:100vh; }
+  .top { display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; }
+  .top img { height:34px; }
+  .top .who { color:var(--dim); font-size:14px; font-weight:600; }
+  .card { background:var(--card); border-radius:12px; padding:14px; margin-bottom:12px; }
+  .dim { color:var(--dim); }
+  .banner { background:var(--red); border-radius:10px; padding:12px; text-align:center; font-size:26px; font-weight:900; }
+  .banner.ended { background:var(--grey); color:var(--dim); font-size:20px; }
+  .timer { font-size:72px; font-weight:800; text-align:center; font-variant-numeric:tabular-nums; margin:6px 0 2px; line-height:1.1; }
+  .timer.yellow { color:var(--yellow); }
+  .timer.green { color:var(--green); }
+  .timer.grey { color:var(--grey); }
+  .timer.pulse { animation:pulse 1s ease-in-out infinite; }
+  .timer.big { font-size:84px; }
+  @keyframes pulse { 50% { opacity:.35; } }
+  .times { text-align:center; font-size:15px; color:var(--dim); font-variant-numeric:tabular-nums; }
+  .times b { color:var(--yellow); }
+  .btn { display:block; width:100%; border:0; border-radius:14px; padding:20px 10px; margin:0 0 12px; font-size:24px; font-weight:800; font-family:inherit; color:#fff; }
+  .btn.g { background:var(--green); } .btn.y { background:var(--yellow); color:#000; } .btn.r { background:var(--red); }
+  .btn.sel { outline:4px solid #fff; outline-offset:-4px; }
+  .btn.off { opacity:.35; }
+  .btn:disabled { opacity:.35; }
+  .row3 { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-bottom:12px; }
+  .row3 .btn { margin:0; padding:12px 4px; font-size:14px; border-radius:10px; }
+  .locked { text-align:center; color:var(--dim); margin:0 0 12px; font-size:15px; }
+  .boxes { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin-bottom:12px; }
+  .box { border-radius:8px; padding:8px 2px; text-align:center; background:var(--black); border:1px solid var(--grey); }
+  .box .l { font-size:11px; font-weight:800; letter-spacing:.3px; }
+  .box .v { font-size:20px; font-weight:800; font-variant-numeric:tabular-nums; }
+  .box.ok { background:var(--green); border-color:var(--green); }
+  .box.late { background:var(--yellow); border-color:var(--yellow); color:#000; }
+  .grid { display:grid; grid-template-columns:repeat(3,1fr); gap:5px; }
+  .m { position:relative; height:34px; border-radius:5px; display:flex; align-items:center; justify-content:center; font-size:13px; font-weight:700; background:var(--black); border:1px solid var(--grey); white-space:nowrap; overflow:hidden; }
+  .m.g { background:var(--green); border-color:var(--green); }
+  .m.y { background:var(--yellow); border-color:var(--yellow); color:#000; }
+  .m.r { background:var(--red); border-color:var(--red); }
+  .m.na { background:var(--grey); color:var(--dim); opacity:.5; border-color:var(--grey); }
+  .m.dash { border:2px dashed var(--red); color:var(--red); }
+  .m.fix { outline:2px solid #fff; outline-offset:-2px; }
+  .m .ku { position:absolute; top:3px; right:3px; width:7px; height:7px; border-radius:50%; background:var(--yellow); }
+  .m.y .ku { background:#000; }
+  input { width:100%; font-size:22px; padding:14px; border-radius:10px; border:1px solid var(--grey); background:var(--black); color:#fff; text-transform:uppercase; font-family:inherit; margin:8px 0 12px; }
+  .center { text-align:center; }
+  h2 { margin:4px 0 8px; font-size:20px; }
+  .net { position:fixed; left:0; right:0; bottom:0; padding:8px calc(env(safe-area-inset-bottom) + 8px); background:var(--yellow); color:#000; text-align:center; font-weight:700; display:none; }
+</style>
+</head>
+<body>
+<div class="top"><img src="icon-180.png" alt="Svartå FBK"><span class="who" id="who"></span></div>
+<div id="app"><div class="card center dim">Yhdistetään…</div></div>
+<div class="net" id="net">Ei yhteyttä – vastaus lähetetään, kun yhteys palaa</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {
+  getFirestore, doc, collection, onSnapshot, setDoc, updateDoc, serverTimestamp, Timestamp,
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { firebaseConfig } from "./config.js";
+
+const VERSION = "iPhone-sivu 1";
+const DAY = 24 * 60 * 60 * 1000;
+const LIMIT = 20 * 60 * 1000;
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+const $app = document.getElementById("app");
+const $who = document.getElementById("who");
+
+const S = {
+  uid: null, device: undefined, members: [], settings: {}, alarms: [],
+  alarmId: null, responses: {}, pendingOwn: false, truck: { st: {}, fix: {} },
+};
+let unsubResp = null, unsubTruck = null, started = false;
+
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+const pad = (n) => String(n).padStart(2, "0");
+const clock = (ms) => { const d = new Date(ms); return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`; };
+const mmss = (ms) => { const s = Math.max(0, Math.floor(ms / 1000)); return `${pad(Math.floor(s / 60))}:${pad(s % 60)}`; };
+const collator = new Intl.Collator("fi");
+
+/** Hälytyksen tunniste on HÄKE-aika (esim. 20261230-101502) tai "t" + vastaanottohetki. */
+function startOf(id) {
+  let m = /^(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})$/.exec(id);
+  if (m) return new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]).getTime();
+  m = /^t(\d{10,})$/.exec(id);
+  return m ? +m[1] : null;
+}
+
+// ---------- Kirjautuminen ja laite ----------
+onAuthStateChanged(auth, (user) => {
+  if (!user) { signInAnonymously(auth).catch((e) => fail("Kirjautuminen epäonnistui: " + e.code)); return; }
+  if (S.uid === user.uid) return;
+  S.uid = user.uid;
+  onSnapshot(doc(db, "devices", user.uid), (snap) => {
+    S.device = snap.exists() ? snap.data() : null;
+    if (S.device && S.device.approved) {
+      startData();
+      updateDoc(doc(db, "devices", S.uid), { versionName: VERSION, lastSeen: serverTimestamp() }).catch(() => {});
+    }
+    render();
+  }, (e) => fail("Palvelinvirhe: " + e.code));
+});
+
+function fail(msg) { $app.innerHTML = `<div class="card center">${esc(msg)}</div>`; }
+
+async function register() {
+  const name = document.getElementById("name").value.trim().toUpperCase();
+  if (!name) return;
+  await setDoc(doc(db, "devices", S.uid), {
+    requestedName: name, memberId: "", approved: false, admin: false, requestedAt: serverTimestamp(),
+  });
+}
+
+// ---------- Tiedot palvelimelta ----------
+function startData() {
+  if (started) return;
+  started = true;
+  onSnapshot(collection(db, "members"), (snap) => {
+    S.members = snap.docs.map((d) => ({ id: d.id, ...d.data() }))
+      .sort((a, b) => collator.compare(a.name || a.id, b.name || b.id));
+    render();
+  });
+  onSnapshot(doc(db, "config", "settings"), (snap) => { S.settings = snap.data() || {}; render(); });
+  onSnapshot(collection(db, "alarms"), (snap) => {
+    S.alarms = snap.docs.map((d) => ({ id: d.id, start: startOf(d.id) })).filter((a) => a.start);
+    pickAlarm();
+  });
+}
+
+/** Uusin oma hälytys viimeisen vuorokauden ajalta. Vieraiden palokuntien hälytykset eivät tule palvelimelle. */
+function pickAlarm(doRender = true) {
+  const now = Date.now();
+  const cur = S.alarms.filter((a) => now - a.start < DAY && a.start - now < 10 * 60 * 1000)
+    .sort((a, b) => b.start - a.start)[0];
+  const id = cur ? cur.id : null;
+  if (id === S.alarmId) { if (doRender) render(); return; }
+  S.alarmId = id; S.responses = {}; S.truck = { st: {}, fix: {} };
+  if (unsubResp) unsubResp(); if (unsubTruck) unsubTruck();
+  unsubResp = unsubTruck = null;
+  if (id) {
+    unsubResp = onSnapshot(collection(db, "alarms", id, "responses"), { includeMetadataChanges: true }, (snap) => {
+      S.responses = {};
+      snap.docs.forEach((d) => { S.responses[d.id] = d.data().status; });
+      const me = S.device && S.device.memberId;
+      S.pendingOwn = snap.docs.some((d) => d.id === me && d.metadata.hasPendingWrites);
+      render();
+    });
+    unsubTruck = onSnapshot(doc(db, "alarms", id), (snap) => {
+      const d = snap.data() || {};
+      const st = {};
+      Object.keys(d).forEach((k) => { if (k.startsWith("st_") && typeof d[k] === "number") st[k.slice(3)] = d[k]; });
+      S.truck = { st, fix: d.fix || {} };
+      render();
+    });
+  }
+  render();
+}
+
+function respond(key) {
+  const me = S.device.memberId;
+  if (!me || !S.alarmId) return;
+  const expire = Timestamp.fromMillis(Date.now() + DAY);
+  setDoc(doc(db, "alarms", S.alarmId), { expireAt: expire }, { merge: true });
+  setDoc(doc(db, "alarms", S.alarmId, "responses", me), { status: key, at: serverTimestamp(), expireAt: expire });
+  S.responses[me] = key; render();
+}
+
+// ---------- Laskenta (sama kuin sovelluksessa) ----------
+function merged() {
+  const r = { ...S.responses };
+  Object.entries(S.truck.fix || {}).forEach(([k, v]) => { r[k] = v; });
+  return r;
+}
+function boxes(r) {
+  const s = S.settings;
+  const active = S.members.filter((m) => !m.noApp || (S.truck.fix || {})[m.id]);
+  const count = (pred) => {
+    let on = 0, late = 0;
+    active.forEach((m) => { if (!pred(m)) return; if (r[m.id] === "8") on++; else if (r[m.id] === "yli8") late++; });
+    return [on, late];
+  };
+  // Tehtäväkoodi ei tule palvelimelle, joten sivulla näkyvät sekä SAVUT että PINTA.
+  return [
+    ["VAHVUUS", count(() => true), s.thrStrength ?? 4],
+    ["JOHTO", count((m) => m.ry), s.thrRy ?? 1],
+    ["SAVUT", count((m) => m.sa), s.thrSa ?? 2],
+    ["PINTA", count((m) => m.pi), s.thrPi ?? 2],
+  ].map(([label, [on, late], thr]) => ({
+    label, text: `${on}/${thr}` + (late ? ` (+${late})` : ""),
+    state: on >= thr ? "ok" : on + late >= thr ? "late" : "",
+  }));
+}
+
+// ---------- Näkymä ----------
+function timerClass(elapsed, dep, ended, bx) {
+  if (ended) return "grey";
+  if (dep != null) return (elapsed <= 8 * 60 * 1000 && bx.slice(0, 3).every((b) => b.state === "ok")) ? "green" : "yellow";
+  if (elapsed >= LIMIT) return "grey";
+  if (elapsed >= 8 * 60 * 1000) return "yellow";
+  if (elapsed >= 7 * 60 * 1000) return "pulse big";
+  if (elapsed >= 6 * 60 * 1000) return "pulse";
+  return "";
+}
+/** Muuttuuko näkymä (väri, lukitus)? Muuten sekunnin välein päivitetään vain ajastimen numerot,
+ *  jotta napit eivät vaihdu kesken painalluksen. */
+let lastKey = "";
+function phaseKey() {
+  if (!S.alarmId) return "none";
+  const a = S.alarms.find((x) => x.id === S.alarmId);
+  const e = Date.now() - a.start;
+  return [S.alarmId, e >= LIMIT, e >= 8 * 60000, e >= 7 * 60000, e >= 6 * 60000].join("|");
+}
+function tick() {
+  pickAlarm(false);
+  if (!S.alarmId || !S.device || !S.device.approved) return;
+  if (phaseKey() !== lastKey) { render(); return; }
+  const el = document.getElementById("timer");
+  if (!el) return;
+  const a = S.alarms.find((x) => x.id === S.alarmId);
+  const dep = S.truck.st.matkalla;
+  el.textContent = mmss(Math.min((dep ?? Date.now()) - a.start, LIMIT));
+}
+function render() {
+  const d = S.device;
+  if (d === undefined) return;
+  if (d === null) {
+    $who.textContent = "";
+    $app.innerHTML = `<div class="card">
+      <h2>Käyttöönotto</h2>
+      <div class="dim">Kirjoita kutsumanimesi. Palokunnan päällikkö hyväksyy pyynnön.</div>
+      <input id="name" autocomplete="off" autocapitalize="characters" placeholder="Kutsumanimi">
+      <button class="btn g" id="reg">Lähetä pyyntö</button></div>`;
+    document.getElementById("reg").onclick = register;
+    return;
+  }
+  if (!d.approved) {
+    $who.textContent = d.requestedName || "";
+    $app.innerHTML = `<div class="card center"><h2>Odottaa hyväksyntää</h2>
+      <div class="dim">Pyyntö (${esc(d.requestedName)}) on lähetetty. Sivu avautuu, kun päällikkö on hyväksynyt sen.</div></div>`;
+    return;
+  }
+  const me = d.memberId;
+  if (!me) {
+    $app.innerHTML = `<div class="card center"><h2>Hyväksytty</h2><div class="dim">Päällikkö ei ole vielä liittänyt laitetta jäseneen.</div></div>`;
+    return;
+  }
+  $who.textContent = me || d.requestedName || "";
+  const r = merged();
+  const grid = `<div class="grid">${S.members.map((m) => {
+    const st = r[m.id];
+    const fixed = (S.truck.fix || {})[m.id] != null;
+    let cls = "";
+    if (m.noApp && !fixed) cls = "na";
+    else if (st === "8") cls = "g"; else if (st === "yli8") cls = "y"; else if (st === "ei") cls = "r";
+    else if (st === "auto" || st === "ohitus") cls = "dash";
+    const mark = st === "auto" ? "*" : st === "ohitus" ? "–" : "";
+    return `<div class="m ${cls}${fixed ? " fix" : ""}">${esc(m.name || m.id)}${mark}${m.ku ? '<span class="ku"></span>' : ""}</div>`;
+  }).join("")}</div>`;
+
+  if (!S.alarmId) {
+    $app.innerHTML = `<div class="card center dim" style="padding:28px 14px">Ei aktiivista hälytystä</div>
+      <div class="card"><div class="dim" style="margin-bottom:8px">Hälytysosasto</div>${grid}</div>`;
+    return;
+  }
+
+  const a = S.alarms.find((x) => x.id === S.alarmId);
+  const start = a.start, now = Date.now();
+  const st = S.truck.st;
+  const dep = st.matkalla;
+  const ended = st.vapaa != null || (st.asemalla != null && dep != null);
+  const elapsed = (dep ?? now) - start;
+  const bx = boxes(r);
+  const mine = r[me];
+  const locked = dep != null || now - start >= LIMIT || ended;
+
+  const tcls = timerClass(elapsed, dep, ended, bx);
+  lastKey = phaseKey();
+
+  const btn = (key, cls, label) =>
+    `<button class="btn ${cls}${mine === key ? " sel" : ""}${mine && mine !== key ? " off" : ""}" data-k="${key}" ${locked ? "disabled" : ""}>${label}</button>`;
+
+  $app.innerHTML = `
+    <div class="banner${ended ? " ended" : ""}">${ended ? "TEHTÄVÄ PÄÄTTYNYT" : "HÄLYTYS"}</div>
+    <div class="timer ${tcls}" id="timer">${mmss(Math.min(elapsed, LIMIT))}</div>
+    <div class="times">Hälytetty ${clock(start)}${dep != null ? ` · <b>Auto lähti ${clock(dep)} (${mmss(dep - start)})</b>` : ""}
+      ${!dep && elapsed >= LIMIT && !ended ? `<div style="color:var(--red);font-weight:700;margin-top:4px">Auto ei lähtenyt</div>` : ""}</div>
+    <div class="dim center" style="font-size:13px;margin:6px 0 12px">Tehtävän tiedot ovat HÄKE:n tekstiviestissä.</div>
+    ${ended ? "" : `
+      ${mine && !mine.startsWith("auto") && mine !== "ohitus"
+        ? `<div class="row3">${btn("8", "g", "TULOSSA<br>8 min")}${btn("yli8", "y", "TULOSSA<br>yli 8 min")}${btn("ei", "r", "EI<br>PÄÄSE")}</div>`
+        : `${btn("8", "g", "TULOSSA (8 min)")}${btn("yli8", "y", "TULOSSA (yli 8 min)")}${btn("ei", "r", "EI PÄÄSE")}`}
+      ${dep != null ? `<div class="locked">Auto on lähtenyt, vastauksia ei voi enää muuttaa.</div>` : ""}
+      ${S.pendingOwn ? `<div class="locked">Vastaus lähetetään…</div>` : ""}`}
+    <div class="boxes">${bx.map((b) => `<div class="box ${ended ? "" : b.state}"><div class="l">${b.label}</div><div class="v">${ended ? "–" : b.text}</div></div>`).join("")}</div>
+    <div class="card">${ended ? grid.replace(/class="m [a-z ]+"/g, 'class="m"') : grid}</div>`;
+  $app.querySelectorAll("button[data-k]").forEach((b) => { b.onclick = () => respond(b.dataset.k); });
+}
+
+setInterval(tick, 1000);
+const net = document.getElementById("net");
+const online = () => { net.style.display = navigator.onLine ? "none" : "block"; };
+addEventListener("online", online); addEventListener("offline", online); online();
+</script>
+</body>
+</html>
