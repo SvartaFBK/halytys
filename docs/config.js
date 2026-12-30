@@ -2,7 +2,7 @@
 // (svartafbk.github.io) ja Firebasen kirjautumiseen ja tietokantaan. Pääsy tietoihin vaatii lisäksi
 // päällikön hyväksynnän (Firestore-säännöt).
 export const firebaseConfig = {
-  apiKey: "VAIHDA_SELAINAVAIN",
+  apiKey: "AIzaSyB7hwEzxiD3RWr-ctWgu5fE-znrqyNVzKQ",
   authDomain: "svartafbk-halytys.firebaseapp.com",
   projectId: "svartafbk-halytys",
 };
