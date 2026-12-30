@@ -221,7 +221,11 @@ private fun Main() {
         Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             // Suurennettu kartta tulee vasemman puolen tilalle; statukset jäävät oikealle näkyviin.
             if (bigMap && alarm != null) Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(12.dp))) {
-                TabletMap(target, fix, locationOn, exact = targetExact)
+                // Ajoaika-teksti yläreunassa: kartan napit alkavat sen alapuolelta, ettei Kohdista jää piiloon.
+                TabletMap(
+                    target, fix, locationOn, exact = targetExact,
+                    padding = androidx.compose.foundation.layout.PaddingValues(top = if (eta != null) 64.dp else 0.dp),
+                )
                 eta?.let { e ->
                     val mins = ((e.seconds + 59) / 60).toInt()
                     Text(
@@ -233,7 +237,8 @@ private fun Main() {
                 if (!targetExact && !isManual(alarm)) Text(
                     if (target == null) "Osoitetta ei löytynyt kartalta" else "Epätarkka osoite – merkki näyttää vain tien tai alueen",
                     color = Color.Black, fontSize = 15.sp, fontWeight = FontWeight.Bold,
-                    modifier = Modifier.align(Alignment.BottomStart).padding(10.dp).background(C.Yellow, RoundedCornerShape(6.dp)).padding(8.dp),
+                    // Oikealle jää tilaa kartan + ja − -napeille.
+                    modifier = Modifier.align(Alignment.BottomStart).padding(start = 10.dp, bottom = 10.dp, end = 72.dp).background(C.Yellow, RoundedCornerShape(6.dp)).padding(8.dp),
                 )
             } else
             // Vasen puoli
@@ -348,7 +353,8 @@ private fun Main() {
                             if (target == null) "Osoitetta ei löytynyt kartalta – käytä Navigoi-nappia"
                             else "Epätarkka osoite – merkki näyttää vain tien tai alueen",
                             color = Color.Black, fontSize = 14.sp, fontWeight = FontWeight.Bold,
-                            modifier = Modifier.align(Alignment.BottomStart).padding(6.dp).background(C.Yellow, RoundedCornerShape(6.dp)).padding(6.dp),
+                            // Kapeampi ruutu: oikealle jää tilaa kartan + ja − -napeille.
+                            modifier = Modifier.align(Alignment.BottomStart).padding(start = 6.dp, bottom = 6.dp, end = 64.dp).background(C.Yellow, RoundedCornerShape(6.dp)).padding(6.dp),
                         )
                     }
                     // GPS-tila testauksen avuksi: tarkkuus ja nopeus. Yli 25 m tarkkuudella automatiikka ei tee päätöksiä.

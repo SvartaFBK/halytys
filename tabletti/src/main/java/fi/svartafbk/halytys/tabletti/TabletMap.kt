@@ -104,7 +104,11 @@ fun rememberLocation(ctx: Context, enabled: Boolean): State<Fix?> {
 }
 
 @Composable
-fun TabletMap(target: LatLng?, me: Fix?, locationOn: Boolean, modifier: Modifier = Modifier, exact: Boolean = true) {
+fun TabletMap(
+    target: LatLng?, me: Fix?, locationOn: Boolean, modifier: Modifier = Modifier, exact: Boolean = true,
+    // Tila kartan päällä oleville teksteille: kartan omat napit (Kohdista, + ja −) siirtyvät niiden ohi.
+    padding: androidx.compose.foundation.layout.PaddingValues = androidx.compose.foundation.layout.PaddingValues(),
+) {
     val cam = rememberCameraPositionState()
     val mePos = me?.let { LatLng(it.lat, it.lon) }
     // Rajaus: kohde ja auto samaan kuvaan; muuten se, kumpi on tiedossa.
@@ -122,6 +126,7 @@ fun TabletMap(target: LatLng?, me: Fix?, locationOn: Boolean, modifier: Modifier
     GoogleMap(
         modifier = modifier.fillMaxSize(),
         cameraPositionState = cam,
+        contentPadding = padding,
         properties = MapProperties(isMyLocationEnabled = locationOn, mapType = MapType.NORMAL),
         uiSettings = MapUiSettings(zoomControlsEnabled = true, myLocationButtonEnabled = locationOn, mapToolbarEnabled = false),
     ) {
